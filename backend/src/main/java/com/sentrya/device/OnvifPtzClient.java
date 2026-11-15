@@ -15,9 +15,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.MessageDigest;
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -66,29 +64,58 @@ public class OnvifPtzClient {
         // we execute reliable physical motor rotation for an exact duration, then stop.
         double speedX = Math.abs(pan) > 0.01 ? (pan > 0 ? 1.0 : -1.0) : 0.0;
         double speedY = Math.abs(tilt) > 0.01 ? (tilt > 0 ? 1.0 : -1.0) : 0.0;
-        long durationMs = (long) (Math.max(Math.abs(pan), Math.abs(tilt)) * 800);
-        if (durationMs < 200) durationMs = 200;
-        if (durationMs > 1200) durationMs = 1200;
+        long calculatedMs = (long) (Math.max(Math.abs(pan), Math.abs(tilt)) * 800);
+        final long durationMs = Math.max(200, Math.min(1200, calculatedMs));
 
         move(host, port, speedX, speedY, 0.0);
-        try {
-            Thread.sleep(durationMs);
-        } catch (InterruptedException ignored) {}
-        return stop(host, port);
+        Thread.startVirtualThread(() -> {
+            try {
+                Thread.sleep(durationMs);
+            } catch (InterruptedException ignored) {}
+            stop(host, port);
+        });
+        return true;
     }
 
     public boolean relativeZoom(String host, int port, double zoomStep) {
         // Physical zoom execution via continuous zoom velocity + stop
         double zoomVel = zoomStep > 0 ? 1.0 : -1.0;
-        long durationMs = (long) (Math.abs(zoomStep) * 1500);
-        if (durationMs < 300) durationMs = 300;
-        if (durationMs > 1500) durationMs = 1500;
+        long calculatedMs = (long) (Math.abs(zoomStep) * 1500);
+        final long durationMs = Math.max(300, Math.min(1500, calculatedMs));
 
         move(host, port, 0.0, 0.0, zoomVel);
-        try {
-            Thread.sleep(durationMs);
-        } catch (InterruptedException ignored) {}
-        return stop(host, port);
+        Thread.startVirtualThread(() -> {
+            try {
+                Thread.sleep(durationMs);
+            } catch (InterruptedException ignored) {}
+            stop(host, port);
+        });
+        return true;
+    }
+
+    public List<Map<String, String>> getPresets(String host, int port) {
+        String url = String.format("http://%s:%d/onvif/ptz_services", host, port);
+        String soapRequest = """
+                <?xml version="1.0" encoding="utf-8"?>
+                <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">
+                  <s:Body>
+                    <tptz:GetPresets>
+                      <tptz:ProfileToken>PROFILE_000</tptz:ProfileToken>
+                    </tptz:GetPresets>
+                  </s:Body>
+                </s:Envelope>
+                """;
+        String response = sendSoap(url, soapRequest);
+        List<Map<String, String>> list = new ArrayList<>();
+        if (response != null) {
+            Matcher m = Pattern.compile("<tptz:Preset token=\"([^\"]+)\">(?:<tt:Name>([^<]*)</tt:Name>)?").matcher(response);
+            while (m.find()) {
+                String token = m.group(1);
+                String name = m.group(2) != null && !m.group(2).isBlank() ? m.group(2) : token;
+                list.add(Map.of("token", token, "name", name));
+            }
+        }
+        return list;
     }
 
     public boolean stop(String host, int port) {
@@ -482,14 +509,14 @@ public class OnvifPtzClient {
     private void extractTag(String xml, String tagName, Map<String, Object> map) {
         Matcher m = Pattern.compile("<(?:tt:)?" + tagName + ">(\\d+)</(?:tt:)?" + tagName + ">").matcher(xml);
         if (m.find()) {
-            map.put(tagName.toLowerCase(), Integer.parseInt(m.group(1)));
+            map.put(tagName.toLowerCase(Locale.ROOT), Integer.parseInt(m.group(1)));
         }
     }
 
     private void extractStringTag(String xml, String tagName, Map<String, Object> map) {
         Matcher m = Pattern.compile("<(?:tt:)?" + tagName + ">([^<]+)</(?:tt:)?" + tagName + ">").matcher(xml);
         if (m.find()) {
-            map.put(tagName.toLowerCase(), m.group(1));
+            map.put(tagName.toLowerCase(Locale.ROOT), m.group(1));
         }
     }
 

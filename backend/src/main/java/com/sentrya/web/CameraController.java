@@ -96,6 +96,15 @@ public class CameraController {
 
     public record PresetRequest(String name, String token) {}
 
+    @GetMapping("/{id}/ptz/presets")
+    public ResponseEntity<List<Map<String, String>>> getPresets(@PathVariable String id) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        List<Map<String, String>> presets = onvifPtzClient.getPresets(cam.getHost(), cam.getOnvifPort());
+        return ResponseEntity.ok(presets);
+    }
+
     @PostMapping("/{id}/ptz/presets/save")
     public ResponseEntity<Map<String, Object>> savePreset(@PathVariable String id, @RequestBody PresetRequest req) {
         Camera cam = cameraRepository.findById(id).orElse(null);

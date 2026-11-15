@@ -18,7 +18,7 @@ import {
   BellOff, 
   Lightbulb,
   Check,
-  Play
+  Navigation
 } from 'lucide-react';
 import { cameraService } from '../services/api';
 
@@ -29,15 +29,30 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
   const [backlight, setBacklight] = useState(false);
   const [sirenActive, setSirenActive] = useState(false);
   const [actionStatus, setActionStatus] = useState('');
+  const [savedPresets, setSavedPresets] = useState([]);
   
   const holdTimerRef = useRef(null);
   const isMovingRef = useRef(false);
   const pressStartTimeRef = useRef(0);
 
+  const loadPresets = () => {
+    cameraService.getPresets(cameraId)
+      .then(data => {
+        if (Array.isArray(data)) {
+          setSavedPresets(data);
+        }
+      })
+      .catch(() => {});
+  };
+
   useEffect(() => {
+    loadPresets();
     cameraService.getImaging(cameraId)
       .then(data => {
-        if (data.ircutfilter) setIrMode(data.ircutfilter);
+        if (data) {
+          const mode = (data.ircutfilter || data['ırcutfilter'] || data.IrCutFilter || '').toUpperCase();
+          if (mode) setIrMode(mode);
+        }
       })
       .catch(err => console.warn('Imaging load error:', err));
   }, [cameraId]);
@@ -182,13 +197,16 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
   const handlePreset = (token, name) => {
     cameraService.gotoPreset(cameraId, token)
-      .then(() => flashStatus(`${name} konumuna gidildi`))
+      .then(() => flashStatus(`${name} açısına gidildi`))
       .catch(err => flashStatus('Preset hatası: ' + err.message));
   };
 
   const handleSavePreset = (name) => {
     cameraService.savePreset(cameraId, name)
-      .then(res => flashStatus(`${name} hafızaya kaydedildi (${res.token || 'OK'})`))
+      .then(res => {
+        flashStatus(`${name} hafızaya kaydedildi (${res.token || 'OK'})`);
+        loadPresets();
+      })
       .catch(err => flashStatus('Kayıt hatası: ' + err.message));
   };
 
@@ -532,41 +550,51 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
       {/* Preset Positions */}
       <div>
-        <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '8px' }}>
-          Hafızadaki Noktalar (Presets)
-        </span>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto auto', gap: '8px' }}>
-          <button
-            onClick={() => handlePreset('PRESET_0', 'Nokta 1 (Ana Kapı)')}
-            className="btn btn-secondary"
-            style={{ fontSize: '11px', padding: '8px', justifyContent: 'center' }}
-          >
-            Nokta 1 (Giriş)
-          </button>
-          <button
-            onClick={() => handlePreset('PRESET_1', 'Nokta 2 (Pencere/Bahçe)')}
-            className="btn btn-secondary"
-            style={{ fontSize: '11px', padding: '8px', justifyContent: 'center' }}
-          >
-            Nokta 2 (Pencere)
-          </button>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            Hafızadaki Noktalar (Presets)
+          </span>
+          <span style={{ fontSize: '10px', color: '#64748b' }}>
+            {savedPresets.length} kayıtlı nokta
+          </span>
+        </div>
+
+        {/* Dynamic Saved Presets from Camera */}
+        {savedPresets.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+            {savedPresets.slice(0, 4).map((p, idx) => (
+              <button
+                key={p.token}
+                onClick={() => handlePreset(p.token, p.name || `Nokta ${idx + 1}`)}
+                className="btn btn-secondary"
+                style={{ fontSize: '11px', padding: '6px 10px', flex: '1 1 calc(50% - 6px)', justifyContent: 'center' }}
+              >
+                <Navigation size={12} color="#38bdf8" />
+                <span>{p.name || `Nokta ${idx + 1}`}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Quick Save Buttons */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
           <button
             onClick={() => handleSavePreset('Nokta_1')}
             className="btn btn-secondary"
-            title="Mevcut kamera açısını Nokta 1 olarak kaydet"
-            style={{ padding: '8px 10px', fontSize: '10px' }}
+            title="Mevcut kamera açısını Nokta 1 olarak belleğe kaydeder"
+            style={{ padding: '8px 10px', fontSize: '11px', justifyContent: 'center' }}
           >
             <Bookmark size={14} color="#38bdf8" />
-            <span>N1 Kaydet</span>
+            <span>Mevcut Açıyı N1 Kaydet</span>
           </button>
           <button
             onClick={() => handleSavePreset('Nokta_2')}
             className="btn btn-secondary"
-            title="Mevcut kamera açısını Nokta 2 olarak kaydet"
-            style={{ padding: '8px 10px', fontSize: '10px' }}
+            title="Mevcut kamera açısını Nokta 2 olarak belleğe kaydeder"
+            style={{ padding: '8px 10px', fontSize: '11px', justifyContent: 'center' }}
           >
             <Bookmark size={14} color="#38bdf8" />
-            <span>N2 Kaydet</span>
+            <span>Mevcut Açıyı N2 Kaydet</span>
           </button>
         </div>
       </div>

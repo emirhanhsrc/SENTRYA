@@ -15,6 +15,7 @@ export const cameraService = {
   setHome: (id) => api.post(`/cameras/${id}/ptz/set-home`).then(res => res.data),
   savePreset: (id, name) => api.post(`/cameras/${id}/ptz/presets/save`, { name }).then(res => res.data),
   gotoPreset: (id, token) => api.post(`/cameras/${id}/ptz/presets/goto`, { token }).then(res => res.data),
+  getPresets: (id) => api.get(`/cameras/${id}/ptz/presets`).then(res => res.data),
   getImaging: (id) => api.get(`/cameras/${id}/imaging`).then(res => res.data),
   setIrCut: (id, mode) => api.post(`/cameras/${id}/imaging/ir-cut`, { mode }).then(res => res.data),
   setBacklight: (id, enabled) => api.post(`/cameras/${id}/imaging/backlight`, { enabled }).then(res => res.data),
