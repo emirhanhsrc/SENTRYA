@@ -55,41 +55,33 @@ public class OnvifPtzClient {
     }
 
     public boolean relativeMove(String host, int port, double pan, double tilt) {
-        String url = String.format("http://%s:%d/onvif/ptz_services", host, port);
-        String soapRequest = String.format(Locale.US, """
-                <?xml version="1.0" encoding="utf-8"?>
-                <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">
-                  <s:Body>
-                    <tptz:RelativeMove>
-                      <tptz:ProfileToken>PROFILE_000</tptz:ProfileToken>
-                      <tptz:Translation>
-                        <tt:PanTilt x="%.2f" y="%.2f" space="http://www.onvif.org/ver10/tptz/PanTiltSpaces/TranslationGenericSpace"/>
-                      </tptz:Translation>
-                    </tptz:RelativeMove>
-                  </s:Body>
-                </s:Envelope>
-                """, pan, tilt);
+        // Because Vstarcam/OKAM firmware ignores RelativeMove translation steps,
+        // we execute reliable physical motor rotation for an exact duration, then stop.
+        double speedX = Math.abs(pan) > 0.01 ? (pan > 0 ? 1.0 : -1.0) : 0.0;
+        double speedY = Math.abs(tilt) > 0.01 ? (tilt > 0 ? 1.0 : -1.0) : 0.0;
+        long durationMs = (long) (Math.max(Math.abs(pan), Math.abs(tilt)) * 800);
+        if (durationMs < 200) durationMs = 200;
+        if (durationMs > 1200) durationMs = 1200;
 
-        return sendSoap(url, soapRequest) != null;
+        move(host, port, speedX, speedY, 0.0);
+        try {
+            Thread.sleep(durationMs);
+        } catch (InterruptedException ignored) {}
+        return stop(host, port);
     }
 
     public boolean relativeZoom(String host, int port, double zoomStep) {
-        String url = String.format("http://%s:%d/onvif/ptz_services", host, port);
-        String soapRequest = String.format(Locale.US, """
-                <?xml version="1.0" encoding="utf-8"?>
-                <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">
-                  <s:Body>
-                    <tptz:RelativeMove>
-                      <tptz:ProfileToken>PROFILE_000</tptz:ProfileToken>
-                      <tptz:Translation>
-                        <tt:Zoom x="%.2f" space="http://www.onvif.org/ver10/tptz/ZoomSpaces/TranslationGenericSpace"/>
-                      </tptz:Translation>
-                    </tptz:RelativeMove>
-                  </s:Body>
-                </s:Envelope>
-                """, zoomStep);
+        // Physical zoom execution via continuous zoom velocity + stop
+        double zoomVel = zoomStep > 0 ? 1.0 : -1.0;
+        long durationMs = (long) (Math.abs(zoomStep) * 1500);
+        if (durationMs < 300) durationMs = 300;
+        if (durationMs > 1500) durationMs = 1500;
 
-        return sendSoap(url, soapRequest) != null;
+        move(host, port, 0.0, 0.0, zoomVel);
+        try {
+            Thread.sleep(durationMs);
+        } catch (InterruptedException ignored) {}
+        return stop(host, port);
     }
 
     public boolean stop(String host, int port) {
@@ -273,7 +265,132 @@ public class OnvifPtzClient {
             sendRtspSetParameter(host, targetRtspPort, "alarm: " + (active ? "1" : "0"));
         }
 
+        if (active) {
+            Thread.startVirtualThread(() -> streamAudioSirenToCamera(host, targetRtspPort));
+        }
+
         return true;
+    }
+
+    private void streamAudioSirenToCamera(String host, int port) {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, port), 2500);
+            socket.setSoTimeout(3000);
+
+            OutputStream out = socket.getOutputStream();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+
+            String uri = String.format("rtsp://%s:%d/tcp/av0_0", host, port);
+            String track1Uri = uri + "/track1";
+
+            // 1. DESCRIBE
+            out.write(String.format("DESCRIBE %s RTSP/1.0\r\nCSeq: 1\r\n\r\n", uri).getBytes());
+            out.flush();
+
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append("\r\n");
+                if (line.isEmpty()) break;
+            }
+            Matcher realmM = Pattern.compile("realm=\"([^\"]+)\"").matcher(sb.toString());
+            Matcher nonceM = Pattern.compile("nonce=\"([^\"]+)\"").matcher(sb.toString());
+            if (!nonceM.find()) return;
+
+            String realm = realmM.find() ? realmM.group(1) : "RTSPD";
+            String nonce = nonceM.group(1);
+
+            // 2. SETUP track1
+            String ha1 = md5("admin:" + realm + ":admin");
+            String ha2Setup = md5("SETUP:" + track1Uri);
+            String respSetup = md5(ha1 + ":" + nonce + ":" + ha2Setup);
+            String authSetup = String.format("Digest username=\"admin\", realm=\"%s\", nonce=\"%s\", uri=\"%s\", response=\"%s\"",
+                    realm, nonce, track1Uri, respSetup);
+
+            out.write(String.format("SETUP %s RTSP/1.0\r\nCSeq: 2\r\nAuthorization: %s\r\nTransport: RTP/AVP/TCP;unicast;interleaved=2-3\r\n\r\n",
+                    track1Uri, authSetup).getBytes());
+            out.flush();
+
+            sb.setLength(0);
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append("\r\n");
+                if (line.isEmpty()) break;
+            }
+            Matcher sessM = Pattern.compile("Session:\\s*([^\\r\\n;]+)").matcher(sb.toString());
+            if (!sessM.find()) return;
+            String session = sessM.group(1).trim();
+
+            // 3. PLAY
+            String ha2Play = md5("PLAY:" + uri);
+            String respPlay = md5(ha1 + ":" + nonce + ":" + ha2Play);
+            String authPlay = String.format("Digest username=\"admin\", realm=\"%s\", nonce=\"%s\", uri=\"%s\", response=\"%s\"",
+                    realm, nonce, uri, respPlay);
+
+            out.write(String.format("PLAY %s RTSP/1.0\r\nCSeq: 3\r\nSession: %s\r\nAuthorization: %s\r\n\r\n",
+                    uri, session, authPlay).getBytes());
+            out.flush();
+
+            // 4. Stream 2 seconds of G.711 PCMA alternating siren tone (850Hz / 1250Hz)
+            int sampleRate = 8000;
+            int totalSamples = sampleRate * 2;
+            byte[] audio = new byte[totalSamples];
+            for (int t = 0; t < totalSamples; t++) {
+                double freq = (t / (sampleRate / 4)) % 2 == 0 ? 850.0 : 1250.0;
+                double sin = Math.sin(2.0 * Math.PI * freq * (t / (double) sampleRate));
+                int pcm = (int) (sin * 28000.0);
+                audio[t] = linearToAlaw(pcm);
+            }
+
+            int seq = 100;
+            int ts = 1000;
+            int chunkSize = 160;
+            for (int i = 0; i < totalSamples; i += chunkSize) {
+                int len = Math.min(chunkSize, totalSamples - i);
+                byte[] rtp = new byte[12 + len];
+                rtp[0] = (byte) 0x80;
+                rtp[1] = 8; // PCMA
+                rtp[2] = (byte) ((seq >> 8) & 0xFF);
+                rtp[3] = (byte) (seq & 0xFF);
+                rtp[4] = (byte) ((ts >> 24) & 0xFF);
+                rtp[5] = (byte) ((ts >> 16) & 0xFF);
+                rtp[6] = (byte) ((ts >> 8) & 0xFF);
+                rtp[7] = (byte) (ts & 0xFF);
+                rtp[8] = 0x12; rtp[9] = 0x34; rtp[10] = 0x56; rtp[11] = 0x78;
+                System.arraycopy(audio, i, rtp, 12, len);
+
+                byte[] frame = new byte[4 + rtp.length];
+                frame[0] = 0x24; // '$'
+                frame[1] = 0x02; // channel 2
+                frame[2] = (byte) ((rtp.length >> 8) & 0xFF);
+                frame[3] = (byte) (rtp.length & 0xFF);
+                System.arraycopy(rtp, 0, frame, 4, rtp.length);
+
+                out.write(frame);
+                out.flush();
+
+                seq++;
+                ts += len;
+                Thread.sleep(19);
+            }
+            log.info("Audio siren stream finished to camera {}", host);
+        } catch (Exception e) {
+            log.warn("Audio siren streaming failed: {}", e.getMessage());
+        }
+    }
+
+    private byte linearToAlaw(int pcm) {
+        int p = Math.max(-32768, Math.min(32767, pcm));
+        int sign = (p >= 0) ? 0x80 : 0x00;
+        if (p < 0) p = -p - 1;
+        int exponent, mantissa;
+        if (p >= 256) {
+            exponent = (int) (Math.log(p >> 4) / Math.log(2));
+            if (exponent > 7) exponent = 7;
+            mantissa = (p >> (exponent + 3)) & 0x0F;
+            return (byte) ((sign | (exponent << 4) | mantissa) ^ 0xD5);
+        } else {
+            return (byte) ((sign | (p >> 4)) ^ 0xD5);
+        }
     }
 
     private boolean sendRtspSetParameter(String host, int port, String parameterBody) {
