@@ -18,7 +18,7 @@ import {
   BellOff, 
   Lightbulb,
   Check,
-  AlertTriangle
+  Play
 } from 'lucide-react';
 import { cameraService } from '../services/api';
 
@@ -31,7 +31,8 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
   const [actionStatus, setActionStatus] = useState('');
   
   const holdTimerRef = useRef(null);
-  const isHoldingRef = useRef(false);
+  const isMovingRef = useRef(false);
+  const pressStartTimeRef = useRef(0);
 
   useEffect(() => {
     cameraService.getImaging(cameraId)
@@ -41,59 +42,93 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
       .catch(err => console.warn('Imaging load error:', err));
   }, [cameraId]);
 
+  // Global window release: stop motor if user releases mouse or finger anywhere
+  useEffect(() => {
+    const handleGlobalRelease = () => {
+      if (isMovingRef.current) {
+        isMovingRef.current = false;
+        setActiveDir(null);
+        cameraService.stopPtz(cameraId)
+          .then(() => flashStatus('Motor durduruldu'))
+          .catch(() => {});
+      }
+    };
+
+    window.addEventListener('mouseup', handleGlobalRelease);
+    window.addEventListener('touchend', handleGlobalRelease);
+    window.addEventListener('pointerup', handleGlobalRelease);
+
+    return () => {
+      window.removeEventListener('mouseup', handleGlobalRelease);
+      window.removeEventListener('touchend', handleGlobalRelease);
+      window.removeEventListener('pointerup', handleGlobalRelease);
+    };
+  }, [cameraId]);
+
   const flashStatus = (msg) => {
     setActionStatus(msg);
-    setTimeout(() => setActionStatus(''), 3000);
+    setTimeout(() => setActionStatus(''), 2500);
   };
 
   // Step Move: Single click relative rotation directly on camera motor
   const handleStep = (pan, tilt, dirName) => {
     setActiveDir(dirName);
-    // At speed 0.5 (50%), step is 0.30 (significant perceptible physical turn)
-    const stepMultiplier = Math.max(0.20, speed * 0.6);
+    const stepMultiplier = Math.max(0.3, speed * 0.7);
     cameraService.relativePtz(cameraId, pan * stepMultiplier, tilt * stepMultiplier)
-      .then(() => flashStatus(`Kamera ${dirName} yönüne döndürüldü`))
+      .then(() => flashStatus(`Kamera ${dirName} yönüne adım attı`))
       .catch(err => flashStatus('Motor hatası: ' + err.message))
       .finally(() => {
         setTimeout(() => setActiveDir(null), 300);
       });
   };
 
-  // Zoom Step: Physical relative zoom on camera lens/sensor
+  // Continuous Hold: Press down -> moves continuously; release -> stops immediately
+  const handleStartHold = (pan, tilt, dirName) => {
+    pressStartTimeRef.current = Date.now();
+    setActiveDir(dirName);
+
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+
+    // After 160ms of holding, start continuous motor movement
+    holdTimerRef.current = setTimeout(() => {
+      isMovingRef.current = true;
+      const velX = pan * Math.max(0.6, speed);
+      const velY = tilt * Math.max(0.6, speed);
+      cameraService.movePtz(cameraId, velX, velY)
+        .then(() => flashStatus(`[BASILI TUTULUYOR] ${dirName} sürekli dönüyor...`))
+        .catch(err => console.error('Continuous move error:', err));
+    }, 160);
+  };
+
+  const handleEndHold = (pan, tilt, dirName) => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    const pressDuration = Date.now() - pressStartTimeRef.current;
+
+    if (isMovingRef.current) {
+      // Was actively moving continuously -> Stop motor immediately
+      isMovingRef.current = false;
+      setActiveDir(null);
+      cameraService.stopPtz(cameraId)
+        .then(() => flashStatus('Motor durduruldu'))
+        .catch(err => console.error('Stop error:', err));
+    } else if (pressDuration < 160) {
+      // Was a quick tap/click -> Execute single discrete step
+      handleStep(pan, tilt, dirName);
+    } else {
+      setActiveDir(null);
+    }
+  };
+
+  // Zoom Step: Physical relative zoom on camera lens
   const handleZoom = (step, label) => {
     cameraService.zoomPtz(cameraId, step)
       .then(() => flashStatus(`Kamera ${label} uygulandı`))
       .catch(err => flashStatus('Zoom hatası: ' + err.message));
   };
 
-  // Continuous Hold Handlers
-  const handleMouseDown = (pan, tilt, dirName) => {
-    isHoldingRef.current = false;
-    holdTimerRef.current = setTimeout(() => {
-      isHoldingRef.current = true;
-      setActiveDir(dirName);
-      cameraService.movePtz(cameraId, pan * speed, tilt * speed)
-        .then(() => flashStatus(`${dirName} sürekli dönüyor (bırakınca durur)...`))
-        .catch(err => console.error(err));
-    }, 280);
-  };
-
-  const handleMouseUp = (pan, tilt, dirName) => {
-    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    if (isHoldingRef.current) {
-      isHoldingRef.current = false;
-      setActiveDir(null);
-      cameraService.stopPtz(cameraId)
-        .then(() => flashStatus('Motor durduruldu'))
-        .catch(err => console.error(err));
-    } else {
-      handleStep(pan, tilt, dirName);
-    }
-  };
-
   const stopMove = () => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    isHoldingRef.current = false;
+    isMovingRef.current = false;
     setActiveDir(null);
     cameraService.stopPtz(cameraId)
       .then(() => flashStatus('Motor acil durduruldu'))
@@ -127,7 +162,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
       .catch(err => flashStatus('Hata: ' + err.message));
   };
 
-  // Hardware Camera Siren Trigger (Sent directly to camera firmware / speaker, NO local browser sound!)
+  // Hardware Camera Siren Trigger
   const toggleSiren = () => {
     const nextState = !sirenActive;
     setSirenActive(nextState);
@@ -167,27 +202,37 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
             <h4 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#f8fafc' }}>
               PTZ Motor & Kamera Donanım Kontrolü
             </h4>
-            <p style={{ fontSize: '10px', color: '#64748b' }}>355° Yatay · 90° Dikey Motor, Donanım Siren & Işık</p>
+            <p style={{ fontSize: '10px', color: '#64748b' }}>Tek tıkla adım · Basılı tutarak sürekli dönüş</p>
           </div>
         </div>
-        <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 700, color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', padding: '2px 8px', borderRadius: '4px', backgroundColor: 'rgba(16,185,129,0.1)' }}>
-          ONVIF 2.42 AKTİF
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          {isMovingRef.current && (
+            <span style={{ fontSize: '10px', fontWeight: 800, color: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.4)', padding: '2px 8px', borderRadius: '4px', animation: 'pulse-live 0.5s infinite' }}>
+              MOTOR DÖNÜYOR
+            </span>
+          )}
+          <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 700, color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', padding: '2px 8px', borderRadius: '4px', backgroundColor: 'rgba(16,185,129,0.1)' }}>
+            ONVIF 2.42
+          </span>
+        </div>
       </div>
 
       {/* D-Pad Matrix & Actions */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '24px', margin: '20px 0' }}>
         {/* 3x3 D-Pad */}
-        <div className="dpad-container">
+        <div className="dpad-container" style={{ position: 'relative' }}>
           <div />
           {/* UP */}
           <button
-            title="Yukarı (Tilt Up) - Tıkla: Adım, Basılı Tut: Sürekli Dönüş"
-            onMouseDown={() => handleMouseDown(0, 1, 'YUKARI')}
-            onMouseUp={() => handleMouseUp(0, 1, 'YUKARI')}
-            onTouchStart={() => handleMouseDown(0, 1, 'YUKARI')}
-            onTouchEnd={() => handleMouseUp(0, 1, 'YUKARI')}
+            title="Yukarı (Tilt Up) - Tıkla: Tek Adım, Basılı Tut: Sürekli Dönüş"
+            onPointerDown={() => handleStartHold(0, 1, 'YUKARI')}
+            onPointerUp={() => handleEndHold(0, 1, 'YUKARI')}
             className={`dpad-btn ${activeDir === 'YUKARI' ? 'active' : ''}`}
+            style={{
+              transition: 'all 0.15s ease',
+              transform: activeDir === 'YUKARI' ? 'scale(1.08)' : 'scale(1)',
+              boxShadow: activeDir === 'YUKARI' ? '0 0 16px rgba(56,189,248,0.6)' : 'none'
+            }}
           >
             <ChevronUp size={28} />
           </button>
@@ -195,12 +240,15 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
           {/* LEFT */}
           <button
-            title="Sola (Pan Left) - Tıkla: Adım, Basılı Tut: Sürekli Dönüş"
-            onMouseDown={() => handleMouseDown(-1, 0, 'SOL')}
-            onMouseUp={() => handleMouseUp(-1, 0, 'SOL')}
-            onTouchStart={() => handleMouseDown(-1, 0, 'SOL')}
-            onTouchEnd={() => handleMouseUp(-1, 0, 'SOL')}
+            title="Sola (Pan Left) - Tıkla: Tek Adım, Basılı Tut: Sürekli Dönüş"
+            onPointerDown={() => handleStartHold(-1, 0, 'SOL')}
+            onPointerUp={() => handleEndHold(-1, 0, 'SOL')}
             className={`dpad-btn ${activeDir === 'SOL' ? 'active' : ''}`}
+            style={{
+              transition: 'all 0.15s ease',
+              transform: activeDir === 'SOL' ? 'scale(1.08)' : 'scale(1)',
+              boxShadow: activeDir === 'SOL' ? '0 0 16px rgba(56,189,248,0.6)' : 'none'
+            }}
           >
             <ChevronLeft size={28} />
           </button>
@@ -216,12 +264,15 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
           {/* RIGHT */}
           <button
-            title="Sağa (Pan Right) - Tıkla: Adım, Basılı Tut: Sürekli Dönüş"
-            onMouseDown={() => handleMouseDown(1, 0, 'SAĞ')}
-            onMouseUp={() => handleMouseUp(1, 0, 'SAĞ')}
-            onTouchStart={() => handleMouseDown(1, 0, 'SAĞ')}
-            onTouchEnd={() => handleMouseUp(1, 0, 'SAĞ')}
+            title="Sağa (Pan Right) - Tıkla: Tek Adım, Basılı Tut: Sürekli Dönüş"
+            onPointerDown={() => handleStartHold(1, 0, 'SAĞ')}
+            onPointerUp={() => handleEndHold(1, 0, 'SAĞ')}
             className={`dpad-btn ${activeDir === 'SAĞ' ? 'active' : ''}`}
+            style={{
+              transition: 'all 0.15s ease',
+              transform: activeDir === 'SAĞ' ? 'scale(1.08)' : 'scale(1)',
+              boxShadow: activeDir === 'SAĞ' ? '0 0 16px rgba(56,189,248,0.6)' : 'none'
+            }}
           >
             <ChevronRight size={28} />
           </button>
@@ -229,12 +280,15 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
           <div />
           {/* DOWN */}
           <button
-            title="Aşağı (Tilt Down) - Tıkla: Adım, Basılı Tut: Sürekli Dönüş"
-            onMouseDown={() => handleMouseDown(0, -1, 'AŞAĞI')}
-            onMouseUp={() => handleMouseUp(0, -1, 'AŞAĞI')}
-            onTouchStart={() => handleMouseDown(0, -1, 'AŞAĞI')}
-            onTouchEnd={() => handleMouseUp(0, -1, 'AŞAĞI')}
+            title="Aşağı (Tilt Down) - Tıkla: Tek Adım, Basılı Tut: Sürekli Dönüş"
+            onPointerDown={() => handleStartHold(0, -1, 'AŞAĞI')}
+            onPointerUp={() => handleEndHold(0, -1, 'AŞAĞI')}
             className={`dpad-btn ${activeDir === 'AŞAĞI' ? 'active' : ''}`}
+            style={{
+              transition: 'all 0.15s ease',
+              transform: activeDir === 'AŞAĞI' ? 'scale(1.08)' : 'scale(1)',
+              boxShadow: activeDir === 'AŞAĞI' ? '0 0 16px rgba(56,189,248,0.6)' : 'none'
+            }}
           >
             <ChevronDown size={28} />
           </button>
@@ -246,7 +300,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
           {/* Zoom In / Out */}
           <div style={{ display: 'flex', gap: '6px' }}>
             <button
-              onClick={() => handleZoom(0.25, 'Yakınlaştır (+%25)')}
+              onClick={() => handleZoom(0.35, 'Yakınlaştır (+%35)')}
               className="btn btn-secondary"
               title="Kamera Yakınlaştır (Zoom In)"
               style={{ flex: 1, padding: '9px 12px', fontSize: '11px', fontWeight: 700 }}
@@ -255,7 +309,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
               <span>Yakınlaş (+)</span>
             </button>
             <button
-              onClick={() => handleZoom(-0.25, 'Uzaklaştır (-%25)')}
+              onClick={() => handleZoom(-0.35, 'Uzaklaştır (-%35)')}
               className="btn btn-secondary"
               title="Kamera Uzaklaştır (Zoom Out)"
               style={{ flex: 1, padding: '9px 12px', fontSize: '11px', fontWeight: 700 }}
@@ -343,7 +397,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
         border: '1px solid rgba(255,255,255,0.08)',
         marginBottom: '16px'
       }}>
-        {/* Hardware Siren Button (Emits sound strictly on camera speaker) */}
+        {/* Hardware Siren Button */}
         <button
           onClick={toggleSiren}
           className="btn"
@@ -397,7 +451,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
             Dönüş Hızı & Adım Oranı
           </span>
           <span style={{ fontFamily: 'monospace', color: '#38bdf8', fontWeight: 800 }}>
-            %{Math.round(speed * 100)}
+            %{Math.round(speed * 100)} ({speed >= 0.8 ? 'Hızlı' : speed >= 0.4 ? 'Dengeli' : 'Hassas'})
           </span>
         </div>
         <input

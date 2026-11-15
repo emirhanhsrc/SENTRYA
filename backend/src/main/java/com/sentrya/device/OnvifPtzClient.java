@@ -35,21 +35,28 @@ public class OnvifPtzClient {
 
     public boolean move(String host, int port, double pan, double tilt, double zoom) {
         String url = String.format("http://%s:%d/onvif/ptz_services", host, port);
-        String soapRequest = String.format(Locale.US, """
+        String velocityXml;
+        if (Math.abs(zoom) > 0.01) {
+            velocityXml = String.format(Locale.US,
+                    "<tt:Zoom x=\"%.2f\" space=\"http://www.onvif.org/ver10/tptz/ZoomSpaces/VelocityGenericSpace\"/>", zoom);
+        } else {
+            velocityXml = String.format(Locale.US,
+                    "<tt:PanTilt x=\"%.2f\" y=\"%.2f\" space=\"http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace\"/>", pan, tilt);
+        }
+
+        String soapRequest = String.format("""
                 <?xml version="1.0" encoding="utf-8"?>
                 <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">
                   <s:Body>
                     <tptz:ContinuousMove>
                       <tptz:ProfileToken>PROFILE_000</tptz:ProfileToken>
                       <tptz:Velocity>
-                        <tt:PanTilt x="%.2f" y="%.2f" space="http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace"/>
-                        <tt:Zoom x="%.2f" space="http://www.onvif.org/ver10/tptz/ZoomSpaces/VelocityGenericSpace"/>
+                        %s
                       </tptz:Velocity>
-                      <tptz:Timeout>PT5S</tptz:Timeout>
                     </tptz:ContinuousMove>
                   </s:Body>
                 </s:Envelope>
-                """, pan, tilt, zoom);
+                """, velocityXml);
 
         return sendSoap(url, soapRequest) != null;
     }
