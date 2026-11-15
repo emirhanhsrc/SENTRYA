@@ -1,7 +1,5 @@
 import React from 'react';
-import { Camera, Video, Sparkles, Film, Shield, Wifi } from 'lucide-react';
-import { Button } from './ui/button';
-import { Badge } from './ui/badge';
+import { Camera, Video, Sparkles, Film } from 'lucide-react';
 
 export default function Navbar({ currentTab, setCurrentTab }) {
   const tabs = [
@@ -11,53 +9,82 @@ export default function Navbar({ currentTab, setCurrentTab }) {
   ];
 
   return (
-    <header className="h-14 border-b border-slate-800 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50 px-6 flex items-center justify-between">
+    <header className="top-nav">
       {/* Brand */}
-      <div className="flex items-center gap-3">
-        <div className="h-8 w-8 rounded-lg bg-sky-600 flex items-center justify-center shadow-lg shadow-sky-500/20 text-white">
-          <Camera size={18} />
+      <div className="brand-badge">
+        <div className="brand-icon">
+          <Camera size={20} />
         </div>
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-sm tracking-tight text-slate-100">SENTRYA</span>
-            <Badge variant="live" className="text-[10px] px-1.5 py-0 h-4">
-              V2.0
-            </Badge>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontWeight: 800, fontSize: '15px', letterSpacing: '-0.02em', color: '#f8fafc' }}>
+              SENTRYA
+            </span>
+            <span style={{
+              fontSize: '10px',
+              fontWeight: 700,
+              padding: '2px 6px',
+              borderRadius: '4px',
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              color: '#10b981',
+              border: '1px solid rgba(16, 185, 129, 0.3)'
+            }}>
+              PRO V2
+            </span>
           </div>
-          <p className="text-[10px] text-slate-400 font-mono tracking-wider uppercase">
-            AI Multimodal Security
+          <p style={{ fontSize: '10px', color: '#64748b', fontFamily: 'monospace', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            AI Multimodal Security Hub
           </p>
         </div>
       </div>
 
       {/* Tabs */}
-      <nav className="flex items-center gap-1.5 bg-slate-900/60 p-1 rounded-lg border border-slate-800/80">
+      <nav style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        backgroundColor: '#090e1a',
+        padding: '4px',
+        borderRadius: '10px',
+        border: '1px solid rgba(255,255,255,0.06)'
+      }}>
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = currentTab === tab.id;
           return (
-            <Button
+            <button
               key={tab.id}
-              size="sm"
-              variant={isActive ? "cyber" : "ghost"}
               onClick={() => setCurrentTab(tab.id)}
-              className={`gap-1.5 text-xs font-semibold h-7 transition-all ${
-                isActive ? "shadow-md" : "text-slate-400 hover:text-slate-200"
-              }`}
+              className="btn"
+              style={{
+                backgroundColor: isActive ? '#0284c7' : 'transparent',
+                color: isActive ? '#ffffff' : '#94a3b8',
+                boxShadow: isActive ? '0 0 14px rgba(2,132,199,0.4)' : 'none',
+                padding: '6px 14px',
+                fontSize: '12px'
+              }}
             >
               <Icon size={14} />
               {tab.label}
-            </Button>
+            </button>
           );
         })}
       </nav>
 
-      {/* Camera Status */}
-      <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs">
-          <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-slate-300 font-mono text-[11px]">OKAM 3038 Online</span>
-        </div>
+      {/* Camera Live Status Badge */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        backgroundColor: '#090e1a',
+        padding: '6px 14px',
+        borderRadius: '20px',
+        border: '1px solid rgba(255,255,255,0.08)'
+      }}>
+        <div className="live-dot" />
+        <span style={{ fontSize: '11px', fontFamily: 'monospace', color: '#cbd5e1', fontWeight: 600 }}>
+          OKAM 3038 Online (192.168.1.113)
+        </span>
       </div>
     </header>
   );

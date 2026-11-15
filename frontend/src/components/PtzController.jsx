@@ -13,14 +13,10 @@ import {
   Gauge,
   RotateCcw
 } from 'lucide-react';
-import { Button } from './ui/button';
-import { Card } from './ui/card';
-import { Badge } from './ui/badge';
-import { Slider } from './ui/slider';
 import { cameraService } from '../services/api';
 
 export default function PtzController({ cameraId = 'okam-3038-default' }) {
-  const [speed, setSpeed] = useState([0.5]);
+  const [speed, setSpeed] = useState(0.5);
   const [activeDir, setActiveDir] = useState(null);
   const [irMode, setIrMode] = useState('AUTO');
   const [actionStatus, setActionStatus] = useState('');
@@ -40,10 +36,9 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
     setTimeout(() => setActionStatus(''), 2500);
   };
 
-  // Step Move: Triggered on single click/tap (moves exact relative angle)
   const handleStep = (pan, tilt, dirName) => {
     setActiveDir(dirName);
-    const stepMultiplier = Math.max(0.15, speed[0] * 0.4);
+    const stepMultiplier = Math.max(0.15, speed * 0.4);
     cameraService.relativePtz(cameraId, pan * stepMultiplier, tilt * stepMultiplier)
       .then(() => flashStatus(`${dirName} adım atıldı`))
       .catch(err => flashStatus('Hata: ' + err.message))
@@ -52,28 +47,24 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
       });
   };
 
-  // Continuous Hold Handlers
   const handleMouseDown = (pan, tilt, dirName) => {
     isHoldingRef.current = false;
     holdTimerRef.current = setTimeout(() => {
       isHoldingRef.current = true;
       setActiveDir(dirName);
-      cameraService.movePtz(cameraId, pan * speed[0], tilt * speed[0])
-        .then(() => flashStatus(`${dirName} dönüyor...`))
+      cameraService.movePtz(cameraId, pan * speed, tilt * speed)
+        .then(() => flashStatus(`${dirName} sürekli dönüyor...`))
         .catch(err => console.error(err));
-    }, 350); // After 350ms of holding, switch to continuous rotation
+    }, 350);
   };
 
   const handleMouseUp = (pan, tilt, dirName) => {
-    if (holdTimerRef.current) {
-      clearTimeout(holdTimerRef.current);
-    }
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     if (isHoldingRef.current) {
       isHoldingRef.current = false;
       setActiveDir(null);
       cameraService.stopPtz(cameraId).catch(err => console.error(err));
     } else {
-      // It was a click! Execute step move
       handleStep(pan, tilt, dirName);
     }
   };
@@ -119,228 +110,248 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
   };
 
   return (
-    <Card className="border-slate-800 bg-slate-900/95 backdrop-blur-md shadow-xl flex flex-col gap-4 p-4 select-none">
+    <div className="glass-panel" style={{ padding: '20px' }}>
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-        <div className="flex items-center gap-2">
-          <Compass size={18} className="text-sky-400" />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '14px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Compass size={18} color="#38bdf8" />
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-100">
+            <h4 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#f8fafc' }}>
               PTZ Motor Kontrolü
             </h4>
-            <p className="text-[10px] text-slate-400">Tek Tık: Adım · Basılı Tut: Sürekli Dönüş</p>
+            <p style={{ fontSize: '10px', color: '#64748b' }}>Tek tıkla adım · Basılı tutarak sürekli dönüş</p>
           </div>
         </div>
-        <Badge variant="outline" className="font-mono text-[10px] border-emerald-500/30 text-emerald-400">
-          ONVIF ACTIVE
-        </Badge>
+        <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 700, color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', padding: '2px 8px', borderRadius: '4px' }}>
+          ONVIF 2.42
+        </span>
       </div>
 
-      {/* D-Pad Matrix & Controls */}
-      <div className="flex items-center justify-center gap-6 py-2">
+      {/* D-Pad Matrix & Home */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '20px', margin: '20px 0' }}>
         {/* 3x3 D-Pad */}
-        <div className="grid grid-cols-3 grid-rows-3 gap-2 p-2.5 bg-slate-950/80 rounded-2xl border border-slate-800 shadow-inner">
+        <div className="dpad-container">
           <div />
-          {/* TILT UP */}
+          {/* UP */}
           <button
             title="Yukarı (Tilt Up)"
             onMouseDown={() => handleMouseDown(0, 1, 'YUKARI')}
             onMouseUp={() => handleMouseUp(0, 1, 'YUKARI')}
-            onMouseLeave={() => { if (isHoldingRef.current) stopMove(); }}
             onTouchStart={() => handleMouseDown(0, 1, 'YUKARI')}
             onTouchEnd={() => handleMouseUp(0, 1, 'YUKARI')}
-            className={`h-11 w-11 rounded-xl flex items-center justify-center transition-all ${
-              activeDir === 'YUKARI' 
-                ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/50 scale-95' 
-                : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white border border-slate-700/60 active:scale-95'
-            }`}
+            className={`dpad-btn ${activeDir === 'YUKARI' ? 'active' : ''}`}
           >
-            <ChevronUp size={24} />
+            <ChevronUp size={28} />
           </button>
           <div />
 
-          {/* PAN LEFT */}
+          {/* LEFT */}
           <button
             title="Sola (Pan Left)"
             onMouseDown={() => handleMouseDown(-1, 0, 'SOL')}
             onMouseUp={() => handleMouseUp(-1, 0, 'SOL')}
-            onMouseLeave={() => { if (isHoldingRef.current) stopMove(); }}
             onTouchStart={() => handleMouseDown(-1, 0, 'SOL')}
             onTouchEnd={() => handleMouseUp(-1, 0, 'SOL')}
-            className={`h-11 w-11 rounded-xl flex items-center justify-center transition-all ${
-              activeDir === 'SOL' 
-                ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/50 scale-95' 
-                : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white border border-slate-700/60 active:scale-95'
-            }`}
+            className={`dpad-btn ${activeDir === 'SOL' ? 'active' : ''}`}
           >
-            <ChevronLeft size={24} />
+            <ChevronLeft size={28} />
           </button>
 
-          {/* STOP BUTTON */}
+          {/* STOP */}
           <button
             title="Motoru Durdur"
             onClick={stopMove}
-            className="h-11 w-11 rounded-xl bg-red-600/90 hover:bg-red-600 text-white flex items-center justify-center shadow-md hover:shadow-red-600/30 transition-all active:scale-90"
+            className="dpad-btn dpad-stop"
           >
             <Square size={16} />
           </button>
 
-          {/* PAN RIGHT */}
+          {/* RIGHT */}
           <button
             title="Sağa (Pan Right)"
             onMouseDown={() => handleMouseDown(1, 0, 'SAĞ')}
             onMouseUp={() => handleMouseUp(1, 0, 'SAĞ')}
-            onMouseLeave={() => { if (isHoldingRef.current) stopMove(); }}
             onTouchStart={() => handleMouseDown(1, 0, 'SAĞ')}
             onTouchEnd={() => handleMouseUp(1, 0, 'SAĞ')}
-            className={`h-11 w-11 rounded-xl flex items-center justify-center transition-all ${
-              activeDir === 'SAĞ' 
-                ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/50 scale-95' 
-                : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white border border-slate-700/60 active:scale-95'
-            }`}
+            className={`dpad-btn ${activeDir === 'SAĞ' ? 'active' : ''}`}
           >
-            <ChevronRight size={24} />
+            <ChevronRight size={28} />
           </button>
 
           <div />
-          {/* TILT DOWN */}
+          {/* DOWN */}
           <button
             title="Aşağı (Tilt Down)"
             onMouseDown={() => handleMouseDown(0, -1, 'AŞAĞI')}
             onMouseUp={() => handleMouseUp(0, -1, 'AŞAĞI')}
-            onMouseLeave={() => { if (isHoldingRef.current) stopMove(); }}
             onTouchStart={() => handleMouseDown(0, -1, 'AŞAĞI')}
             onTouchEnd={() => handleMouseUp(0, -1, 'AŞAĞI')}
-            className={`h-11 w-11 rounded-xl flex items-center justify-center transition-all ${
-              activeDir === 'AŞAĞI' 
-                ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/50 scale-95' 
-                : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700 hover:text-white border border-slate-700/60 active:scale-95'
-            }`}
+            className={`dpad-btn ${activeDir === 'AŞAĞI' ? 'active' : ''}`}
           >
-            <ChevronDown size={24} />
+            <ChevronDown size={28} />
           </button>
           <div />
         </div>
 
-        {/* Center & Home Actions */}
-        <div className="flex flex-col gap-2.5">
-          <Button
-            size="sm"
-            variant="outline"
+        {/* Home & Centering buttons */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <button
             onClick={handleHome}
-            className="gap-2 text-xs border-slate-700 bg-slate-800/90 hover:bg-sky-600 hover:text-white hover:border-sky-500 transition-all shadow-sm"
+            className="btn btn-secondary"
+            style={{ width: '130px', justifyContent: 'flex-start' }}
           >
-            <Home size={14} className="text-sky-400" />
-            Merkeze Dön
-          </Button>
+            <Home size={15} color="#38bdf8" />
+            <span>Merkeze Dön</span>
+          </button>
 
-          <Button
-            size="sm"
-            variant="ghost"
+          <button
             onClick={handleSetHome}
-            className="gap-1.5 text-[11px] text-slate-400 hover:text-slate-200"
+            className="btn btn-secondary"
+            style={{ width: '130px', justifyContent: 'flex-start', fontSize: '11px', color: '#94a3b8' }}
           >
-            <RotateCcw size={12} />
-            Açıyı Merkez Yap
-          </Button>
+            <RotateCcw size={13} />
+            <span>Açıyı Merkez Yap</span>
+          </button>
         </div>
       </div>
 
       {/* Speed Slider */}
-      <div className="space-y-1.5 px-1 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
-        <div className="flex items-center justify-between text-xs">
-          <span className="flex items-center gap-1.5 text-slate-400 font-medium">
-            <Gauge size={13} className="text-sky-400" />
-            Motor Hızı & Adım Boyutu
+      <div style={{
+        backgroundColor: '#090e1a',
+        padding: '12px 16px',
+        borderRadius: '12px',
+        border: '1px solid rgba(255,255,255,0.06)',
+        marginBottom: '16px'
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '8px' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94a3b8', fontWeight: 600 }}>
+            <Gauge size={14} color="#38bdf8" />
+            Dönüş Hızı & Adım Oranı
           </span>
-          <span className="font-mono text-sky-400 font-bold">
-            %{Math.round(speed[0] * 100)}
+          <span style={{ fontFamily: 'monospace', color: '#38bdf8', fontWeight: 800 }}>
+            %{Math.round(speed * 100)}
           </span>
         </div>
-        <Slider
+        <input
+          type="range"
+          min="0.1"
+          max="1.0"
+          step="0.1"
           value={speed}
-          min={0.1}
-          max={1.0}
-          step={0.1}
-          onValueChange={setSpeed}
+          onChange={(e) => setSpeed(parseFloat(e.target.value))}
+          style={{
+            width: '100%',
+            accentColor: '#0284c7',
+            cursor: 'pointer',
+            height: '6px',
+            backgroundColor: '#1e293b',
+            borderRadius: '4px'
+          }}
         />
       </div>
 
-      {/* Night Vision / IR Cut Mode */}
-      <div className="space-y-1.5">
-        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+      {/* Night Vision / IR Controls */}
+      <div style={{ marginBottom: '16px' }}>
+        <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '8px' }}>
           Gece Görüşü / IR Cut Modu
         </span>
-        <div className="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
-          <Button
-            size="sm"
-            variant={irMode === 'AUTO' ? 'cyber' : 'ghost'}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '8px',
+          backgroundColor: '#090e1a',
+          padding: '4px',
+          borderRadius: '10px',
+          border: '1px solid rgba(255,255,255,0.06)'
+        }}>
+          <button
             onClick={() => handleSetIr('AUTO')}
-            className="h-7 text-xs"
+            className="btn"
+            style={{
+              backgroundColor: irMode === 'AUTO' ? '#0284c7' : 'transparent',
+              color: irMode === 'AUTO' ? '#fff' : '#94a3b8',
+              padding: '6px 0',
+              fontSize: '11px'
+            }}
           >
             Otomatik
-          </Button>
-          <Button
-            size="sm"
-            variant={irMode === 'ON' ? 'cyber' : 'ghost'}
+          </button>
+          <button
             onClick={() => handleSetIr('ON')}
-            className="h-7 text-xs gap-1"
+            className="btn"
+            style={{
+              backgroundColor: irMode === 'ON' ? '#0284c7' : 'transparent',
+              color: irMode === 'ON' ? '#fff' : '#94a3b8',
+              padding: '6px 0',
+              fontSize: '11px'
+            }}
           >
             <Sun size={12} />
             Gündüz
-          </Button>
-          <Button
-            size="sm"
-            variant={irMode === 'OFF' ? 'cyber' : 'ghost'}
+          </button>
+          <button
             onClick={() => handleSetIr('OFF')}
-            className="h-7 text-xs gap-1"
+            className="btn"
+            style={{
+              backgroundColor: irMode === 'OFF' ? '#0284c7' : 'transparent',
+              color: irMode === 'OFF' ? '#fff' : '#94a3b8',
+              padding: '6px 0',
+              fontSize: '11px'
+            }}
           >
             <Moon size={12} />
             Gece IR
-          </Button>
+          </button>
         </div>
       </div>
 
       {/* Presets */}
-      <div className="space-y-1.5">
-        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-          Kayıtlı Konumlar (Presets)
+      <div>
+        <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '8px' }}>
+          Hafızadaki Noktalar (Presets)
         </span>
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
             onClick={() => handlePreset('PRESET_0')}
-            className="flex-1 h-7 text-xs border-slate-800 bg-slate-950 text-slate-200 hover:bg-slate-800"
+            className="btn btn-secondary"
+            style={{ flex: 1, fontSize: '11px', padding: '8px' }}
           >
             Nokta 1 (Kapı)
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
+          </button>
+          <button
             onClick={() => handlePreset('PRESET_1')}
-            className="flex-1 h-7 text-xs border-slate-800 bg-slate-950 text-slate-200 hover:bg-slate-800"
+            className="btn btn-secondary"
+            style={{ flex: 1, fontSize: '11px', padding: '8px' }}
           >
             Nokta 2 (Pencere)
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            title="Mevcut açıyı Nokta 1 olarak kaydet"
+          </button>
+          <button
             onClick={() => handleSavePreset('Nokta_1')}
-            className="h-7 w-7 p-0 border-slate-800 bg-slate-950 text-sky-400 hover:bg-slate-800"
+            className="btn btn-secondary"
+            title="Mevcut açıyı Nokta 1 olarak kaydet"
+            style={{ width: '38px', height: '38px', padding: 0 }}
           >
-            <Bookmark size={13} />
-          </Button>
+            <Bookmark size={15} color="#38bdf8" />
+          </button>
         </div>
       </div>
 
-      {/* Action Status Toast */}
+      {/* Action Notification Status */}
       {actionStatus && (
-        <div className="px-3 py-1.5 rounded-lg bg-sky-600/90 text-white text-xs font-semibold text-center animate-in fade-in-50 shadow-md">
+        <div style={{
+          marginTop: '14px',
+          padding: '8px 12px',
+          backgroundColor: '#0284c7',
+          color: '#ffffff',
+          borderRadius: '8px',
+          fontSize: '11px',
+          fontWeight: 700,
+          textAlign: 'center',
+          boxShadow: '0 4px 12px rgba(2,132,199,0.4)'
+        }}>
           {actionStatus}
         </div>
       )}
-    </Card>
+    </div>
   );
 }

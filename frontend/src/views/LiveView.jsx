@@ -20,15 +20,15 @@ export default function LiveView() {
   }, []);
 
   return (
-    <main className="max-w-[1720px] mx-auto p-4 md:p-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Live Player (8 cols) */}
-        <section className="lg:col-span-8 flex flex-col gap-4">
+    <main className="main-content">
+      <div className="dashboard-grid">
+        {/* Left Column: Massive Live Player */}
+        <section style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <LivePlayer camera={camera} streamSrc="okam_main" />
         </section>
 
-        {/* Right Column: Controls & AI Assistant (4 cols) */}
-        <section className="lg:col-span-4 flex flex-col gap-5">
+        {/* Right Column: Controls & AI */}
+        <section style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <PtzController cameraId={camera.id} />
           <VoiceAssistant />
         </section>
