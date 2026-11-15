@@ -53,6 +53,20 @@ public class CameraController {
         return ResponseEntity.ok(Map.of("success", ok, "action", "relative", "pan", req.pan(), "tilt", req.tilt()));
     }
 
+    public record ZoomRequest(double step) {}
+
+    @PostMapping("/{id}/ptz/zoom")
+    public ResponseEntity<Map<String, Object>> zoomPtz(
+            @PathVariable String id,
+            @RequestBody ZoomRequest req
+    ) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean ok = onvifPtzClient.relativeZoom(cam.getHost(), cam.getOnvifPort(), req.step());
+        return ResponseEntity.ok(Map.of("success", ok, "action", "zoom", "step", req.step()));
+    }
+
     @PostMapping("/{id}/ptz/stop")
     public ResponseEntity<Map<String, Object>> stopPtz(@PathVariable String id) {
         Camera cam = cameraRepository.findById(id).orElse(null);
@@ -118,6 +132,17 @@ public class CameraController {
 
         boolean ok = onvifPtzClient.setIrCutFilter(cam.getHost(), cam.getOnvifPort(), req.mode() != null ? req.mode() : "AUTO");
         return ResponseEntity.ok(Map.of("success", ok, "mode", req.mode()));
+    }
+
+    public record BacklightRequest(boolean enabled) {}
+
+    @PostMapping("/{id}/imaging/backlight")
+    public ResponseEntity<Map<String, Object>> setBacklight(@PathVariable String id, @RequestBody BacklightRequest req) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean ok = onvifPtzClient.setBacklight(cam.getHost(), cam.getOnvifPort(), req.enabled());
+        return ResponseEntity.ok(Map.of("success", ok, "enabled", req.enabled()));
     }
 
     public record ImageParamsRequest(int brightness, int contrast, int saturation) {}

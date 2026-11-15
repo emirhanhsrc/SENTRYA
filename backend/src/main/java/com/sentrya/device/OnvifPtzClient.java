@@ -66,6 +66,25 @@ public class OnvifPtzClient {
         return sendSoap(url, soapRequest) != null;
     }
 
+    public boolean relativeZoom(String host, int port, double zoomStep) {
+        String url = String.format("http://%s:%d/onvif/ptz_services", host, port);
+        String soapRequest = String.format("""
+                <?xml version="1.0" encoding="utf-8"?>
+                <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">
+                  <s:Body>
+                    <tptz:RelativeMove>
+                      <tptz:ProfileToken>PROFILE_000</tptz:ProfileToken>
+                      <tptz:Translation>
+                        <tt:Zoom x="%.2f" space="http://www.onvif.org/ver10/tptz/ZoomSpaces/TranslationGenericSpace"/>
+                      </tptz:Translation>
+                    </tptz:RelativeMove>
+                  </s:Body>
+                </s:Envelope>
+                """, zoomStep);
+
+        return sendSoap(url, soapRequest) != null;
+    }
+
     public boolean stop(String host, int port) {
         String url = String.format("http://%s:%d/onvif/ptz_services", host, port);
         String soapRequest = """
@@ -191,6 +210,28 @@ public class OnvifPtzClient {
                   </s:Body>
                 </s:Envelope>
                 """, mode.toUpperCase());
+        return sendSoap(url, soapRequest) != null;
+    }
+
+    public boolean setBacklight(String host, int port, boolean enabled) {
+        String mode = enabled ? "ON" : "OFF";
+        String url = String.format("http://%s:%d/onvif/image_services", host, port);
+        String soapRequest = String.format("""
+                <?xml version="1.0" encoding="utf-8"?>
+                <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:timg="http://www.onvif.org/ver20/imaging/wsdl">
+                  <s:Body>
+                    <timg:SetImagingSettings>
+                      <timg:VideoSourceToken>V_SRC_000</timg:VideoSourceToken>
+                      <timg:ImagingSettings>
+                        <tt:BacklightCompensation>
+                          <tt:Mode>%s</tt:Mode>
+                        </tt:BacklightCompensation>
+                      </timg:ImagingSettings>
+                      <timg:ForcePersistence>true</timg:ForcePersistence>
+                    </timg:SetImagingSettings>
+                  </s:Body>
+                </s:Envelope>
+                """, mode);
         return sendSoap(url, soapRequest) != null;
     }
 
