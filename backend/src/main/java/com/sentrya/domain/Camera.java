@@ -17,6 +17,8 @@ public class Camera {
     private int onvifPort = 10080;
     private String mainStreamPath = "/tcp/av0_0";
     private String subStreamPath = "/tcp/av0_1";
+    private String username = "admin";
+    private String password = "888888";
     private boolean ptzSupported = true;
     private boolean isOnline = true;
     private Instant createdAt = Instant.now();
@@ -41,6 +43,10 @@ public class Camera {
     public void setMainStreamPath(String mainStreamPath) { this.mainStreamPath = mainStreamPath; }
     public String getSubStreamPath() { return subStreamPath; }
     public void setSubStreamPath(String subStreamPath) { this.subStreamPath = subStreamPath; }
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
     public boolean isPtzSupported() { return ptzSupported; }
     public void setPtzSupported(boolean ptzSupported) { this.ptzSupported = ptzSupported; }
     public boolean isOnline() { return isOnline; }

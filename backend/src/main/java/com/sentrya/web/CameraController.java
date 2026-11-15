@@ -176,7 +176,7 @@ public class CameraController {
         if (cam == null) return ResponseEntity.notFound().build();
 
         boolean active = req == null || req.active() == null || req.active();
-        boolean ok = onvifPtzClient.triggerSiren(cam.getHost(), cam.getOnvifPort(), cam.getRtspPort(), active);
+        boolean ok = onvifPtzClient.triggerSiren(cam.getHost(), cam.getOnvifPort(), cam.getRtspPort(), cam.getPassword(), active);
         return ResponseEntity.ok(Map.of("success", ok, "action", "siren", "active", active));
     }
 }

@@ -185,6 +185,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
       .then(() => {
         if (nextState) {
           flashStatus('🚨 KAMERA DONANIM HOPARLÖRÜ SİRENİ TETİKLENDİ!');
+          setTimeout(() => setSirenActive(false), 3000);
         } else {
           flashStatus('Kamera sireni kapatıldı');
         }

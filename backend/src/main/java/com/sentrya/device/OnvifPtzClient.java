@@ -289,24 +289,25 @@ public class OnvifPtzClient {
         return sendSoap(url, soapRequest) != null;
     }
 
-    public boolean triggerSiren(String host, int onvifPort, int rtspPort, boolean active) {
+    public boolean triggerSiren(String host, int onvifPort, int rtspPort, String password, boolean active) {
         log.info("Triggering camera hardware siren on host={}: active={}", host, active);
         int targetRtspPort = rtspPort > 0 ? rtspPort : 10554;
+        String pwd = (password != null && !password.isBlank()) ? password : "admin";
         
         // 1. Send RTSP SET_PARAMETER directly to camera firmware
-        boolean rtspOk = sendRtspSetParameter(host, targetRtspPort, "siren: " + (active ? "1" : "0"));
+        boolean rtspOk = sendRtspSetParameter(host, targetRtspPort, "siren: " + (active ? "1" : "0"), pwd);
         if (!rtspOk) {
-            sendRtspSetParameter(host, targetRtspPort, "alarm: " + (active ? "1" : "0"));
+            sendRtspSetParameter(host, targetRtspPort, "alarm: " + (active ? "1" : "0"), pwd);
         }
 
         if (active) {
-            Thread.startVirtualThread(() -> streamAudioSirenToCamera(host, targetRtspPort));
+            Thread.startVirtualThread(() -> streamAudioSirenToCamera(host, targetRtspPort, pwd));
         }
 
         return true;
     }
 
-    private void streamAudioSirenToCamera(String host, int port) {
+    private void streamAudioSirenToCamera(String host, int port, String password) {
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(host, port), 2500);
             socket.setSoTimeout(3000);
@@ -335,7 +336,7 @@ public class OnvifPtzClient {
             String nonce = nonceM.group(1);
 
             // 2. SETUP track1
-            String ha1 = md5("admin:" + realm + ":admin");
+            String ha1 = md5("admin:" + realm + ":" + password);
             String ha2Setup = md5("SETUP:" + track1Uri);
             String respSetup = md5(ha1 + ":" + nonce + ":" + ha2Setup);
             String authSetup = String.format("Digest username=\"admin\", realm=\"%s\", nonce=\"%s\", uri=\"%s\", response=\"%s\"",
@@ -427,7 +428,7 @@ public class OnvifPtzClient {
         }
     }
 
-    private boolean sendRtspSetParameter(String host, int port, String parameterBody) {
+    private boolean sendRtspSetParameter(String host, int port, String parameterBody, String password) {
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(host, port), 2500);
             socket.setSoTimeout(2500);
@@ -462,7 +463,7 @@ public class OnvifPtzClient {
             String nonce = nonceM.group(1);
 
             // Step 2: Compute MD5 digest response
-            String ha1 = md5("admin:" + realm + ":admin");
+            String ha1 = md5("admin:" + realm + ":" + password);
             String ha2 = md5("SET_PARAMETER:" + uri);
             String responseHash = md5(ha1 + ":" + nonce + ":" + ha2);
 
