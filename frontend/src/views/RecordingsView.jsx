@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Typography, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Button, Chip } from '@mui/material';
-import { Play, HardDrive } from 'lucide-react';
+import { Play, HardDrive, Film } from 'lucide-react';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
 import { recordingService } from '../services/api';
 
 export default function RecordingsView() {
@@ -13,57 +15,63 @@ export default function RecordingsView() {
   }, []);
 
   return (
-    <Box sx={{ p: 3, maxWidth: '1400px', margin: '0 auto' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-        <Box>
-          <Typography variant="h5" sx={{ fontWeight: 700, color: '#f8fafc' }}>
+    <div className="max-w-6xl mx-auto p-6 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-slate-100 tracking-tight">
             Kayıt Arşivi (Fragmented MP4)
-          </Typography>
-          <Typography variant="body2" sx={{ color: '#94a3b8' }}>
+          </h2>
+          <p className="text-xs text-slate-400">
             Elektrik kesintilerine karşı korumalı, bağımsız fMP4 kayıt bölütleri.
-          </Typography>
-        </Box>
-        <Chip
-          icon={<HardDrive size={14} color="#38bdf8" />}
-          label="Sunucu Yerel Depolaması"
-          sx={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', color: '#cbd5e1' }}
-        />
-      </Box>
+          </p>
+        </div>
+        <Badge variant="outline" className="gap-1.5 py-1 px-3 border-slate-800 bg-slate-900 text-slate-300">
+          <HardDrive size={13} className="text-sky-400" />
+          Sunucu Yerel Depolaması
+        </Badge>
+      </div>
 
-      <TableContainer component={Paper} sx={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '8px' }}>
-        <Table sx={{ minWidth: 600 }}>
-          <TableHead sx={{ backgroundColor: '#020617' }}>
-            <TableRow>
-              <TableCell sx={{ color: '#94a3b8', fontWeight: 600 }}>BÖLÜT DOSYASI</TableCell>
-              <TableCell sx={{ color: '#94a3b8', fontWeight: 600 }}>SÜRE</TableCell>
-              <TableCell sx={{ color: '#94a3b8', fontWeight: 600 }}>BOYUT</TableCell>
-              <TableCell sx={{ color: '#94a3b8', fontWeight: 600 }}>TARİH</TableCell>
-              <TableCell align="right" sx={{ color: '#94a3b8', fontWeight: 600 }}>İŞLEM</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {recordings.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} sx={{ textAlign: 'center', py: 4, color: '#64748b' }}>
-                  Kayıtlı video bölütü bulunamadı.
-                </TableCell>
-              </TableRow>
-            ) : (
-              recordings.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell sx={{ color: '#f8fafc', fontFamily: 'monospace', fontSize: '12px' }}>{r.filePath}</TableCell>
-                  <TableCell sx={{ color: '#cbd5e1' }}>{r.durationSeconds}s</TableCell>
-                  <TableCell sx={{ color: '#cbd5e1' }}>{(r.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB</TableCell>
-                  <TableCell sx={{ color: '#94a3b8', fontSize: '12px' }}>{r.startTime}</TableCell>
-                  <TableCell align="right">
-                    <Button size="small" startIcon={<Play size={12} />} sx={{ color: '#38bdf8' }}>Oynat</Button>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Box>
+      <Card className="border-slate-800 bg-slate-900/90 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-400 uppercase font-mono text-[10px]">
+              <tr>
+                <th className="py-3 px-4 font-semibold">BÖLÜT DOSYASI</th>
+                <th className="py-3 px-4 font-semibold">SÜRE</th>
+                <th className="py-3 px-4 font-semibold">BOYUT</th>
+                <th className="py-3 px-4 font-semibold">TARİH</th>
+                <th className="py-3 px-4 font-semibold text-right">İŞLEM</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/60">
+              {recordings.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-500 font-mono">
+                    Henüz arşivlenmiş video bölütü bulunamadı.
+                  </td>
+                </tr>
+              ) : (
+                recordings.map((rec) => (
+                  <tr key={rec.id} className="hover:bg-slate-800/40 transition-colors">
+                    <td className="py-3 px-4 font-mono font-medium text-slate-200">
+                      {rec.filePath}
+                    </td>
+                    <td className="py-3 px-4 text-slate-400">{rec.durationSeconds} sn</td>
+                    <td className="py-3 px-4 font-mono text-slate-400">{rec.sizeBytes} B</td>
+                    <td className="py-3 px-4 text-slate-400">{rec.createdAt}</td>
+                    <td className="py-3 px-4 text-right">
+                      <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-sky-400">
+                        <Play size={12} />
+                        İzle
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
   );
 }

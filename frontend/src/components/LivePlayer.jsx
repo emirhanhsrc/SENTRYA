@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Box, Typography, IconButton, Button, Tooltip } from '@mui/material';
-import { Radio, Camera as CameraIcon, ExternalLink } from 'lucide-react';
+import { Radio, Camera, ExternalLink, Activity, Volume2, ShieldCheck, RefreshCw } from 'lucide-react';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { Card } from './ui/card';
 
 export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
   const [activeStream, setActiveStream] = useState(streamSrc);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
 
-  // Directly points to go2rtc web stream which has built-in WebRTC, MSE, Two-way Audio & Fullscreen
   const hostname = window.location.hostname || 'localhost';
   const streamUrl = `http://${hostname}:1984/stream.html?src=${activeStream}`;
 
@@ -33,163 +35,106 @@ export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
   };
 
   return (
-    <Box sx={{
-      position: 'relative',
-      width: '100%',
-      aspectRatio: '16/9',
-      backgroundColor: '#05070a',
-      borderRadius: '12px',
-      overflow: 'hidden',
-      border: '1px solid #1e293b',
-      boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
-      {/* Top Header Controls Bar */}
-      <Box sx={{
-        position: 'absolute',
-        top: 10,
-        left: 10,
-        right: 10,
-        zIndex: 20,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        pointerEvents: 'none'
-      }}>
-        {/* Camera Info Badge */}
-        <Box sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1.2,
-          backgroundColor: 'rgba(15, 23, 42, 0.9)',
-          backdropFilter: 'blur(8px)',
-          px: 1.5,
-          py: 0.6,
-          borderRadius: '8px',
-          border: '1px solid rgba(255,255,255,0.1)',
-          pointerEvents: 'auto'
-        }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
-            <Radio size={14} color="#10b981" />
-            <Typography variant="caption" sx={{ fontWeight: 700, color: '#10b981', letterSpacing: '0.05em' }}>
+    <TooltipProvider>
+      <Card className="relative w-full aspect-video overflow-hidden border-slate-800 bg-slate-950 shadow-2xl flex flex-col group">
+        {/* Floating Top Header Bar */}
+        <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+          {/* Stream Badges */}
+          <div className="flex items-center gap-2 bg-slate-950/80 backdrop-blur-md px-3 py-1.5 rounded-lg border border-slate-800/80 pointer-events-auto shadow-lg">
+            <Badge variant="live" className="gap-1 px-2 py-0.5">
+              <Radio size={12} className="animate-pulse" />
               CANLI
-            </Typography>
-          </Box>
-          <Typography variant="caption" sx={{ color: '#475569' }}>|</Typography>
-          <Typography variant="caption" sx={{ color: '#f8fafc', fontWeight: 600 }}>
-            {camera?.name || 'OKAM 3038'}
-          </Typography>
-          <Typography variant="caption" sx={{ color: '#475569' }}>|</Typography>
-          <Typography variant="caption" sx={{ color: '#38bdf8', fontFamily: 'monospace', fontWeight: 500 }}>
-            {activeStream === 'okam_main' ? '3MP (2304x1296)' : '360p (SD)'}
-          </Typography>
-        </Box>
+            </Badge>
+            <span className="text-slate-600">|</span>
+            <span className="text-xs font-semibold text-slate-200">
+              {camera?.name || 'OKAM 3038 (Salon)'}
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="text-[11px] font-mono text-sky-400">
+              {activeStream === 'okam_main' ? '2304x1296 · 15 FPS' : '640x360 · 15 FPS'}
+            </span>
+          </div>
 
-        {/* Quality Switcher & Action Buttons */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pointerEvents: 'auto' }}>
-          {/* Quality Switcher */}
-          <Box sx={{
-            display: 'flex',
-            backgroundColor: 'rgba(15, 23, 42, 0.9)',
-            backdropFilter: 'blur(8px)',
-            borderRadius: '6px',
-            p: '2px',
-            border: '1px solid rgba(255,255,255,0.1)'
-          }}>
-            <Button
-              size="small"
-              onClick={() => setActiveStream('okam_main')}
-              sx={{
-                px: 1.2,
-                py: 0.2,
-                minWidth: 'auto',
-                fontSize: '11px',
-                fontWeight: 600,
-                color: activeStream === 'okam_main' ? '#fff' : '#94a3b8',
-                backgroundColor: activeStream === 'okam_main' ? '#0284c7' : 'transparent',
-                '&:hover': { backgroundColor: activeStream === 'okam_main' ? '#0284c7' : 'rgba(255,255,255,0.05)' }
-              }}
-            >
-              HD 3MP
-            </Button>
-            <Button
-              size="small"
-              onClick={() => setActiveStream('okam_sub')}
-              sx={{
-                px: 1.2,
-                py: 0.2,
-                minWidth: 'auto',
-                fontSize: '11px',
-                fontWeight: 600,
-                color: activeStream === 'okam_sub' ? '#fff' : '#94a3b8',
-                backgroundColor: activeStream === 'okam_sub' ? '#0284c7' : 'transparent',
-                '&:hover': { backgroundColor: activeStream === 'okam_sub' ? '#0284c7' : 'rgba(255,255,255,0.05)' }
-              }}
-            >
-              SD 360p
-            </Button>
-          </Box>
+          {/* Action Buttons */}
+          <div className="flex items-center gap-2 pointer-events-auto">
+            {/* Stream Resolution Switcher */}
+            <div className="flex items-center bg-slate-950/80 backdrop-blur-md p-1 rounded-lg border border-slate-800/80 shadow-lg">
+              <Button
+                size="sm"
+                variant={activeStream === 'okam_main' ? 'cyber' : 'ghost'}
+                onClick={() => setActiveStream('okam_main')}
+                className="h-6 px-2 text-[11px] font-semibold"
+              >
+                HD 3MP
+              </Button>
+              <Button
+                size="sm"
+                variant={activeStream === 'okam_sub' ? 'cyber' : 'ghost'}
+                onClick={() => setActiveStream('okam_sub')}
+                className="h-6 px-2 text-[11px] font-semibold"
+              >
+                SD 360p
+              </Button>
+            </div>
 
-          {/* Snapshot Button */}
-          <Tooltip title="Anlık 3MP Fotoğraf Çek">
-            <Button
-              size="small"
-              variant="contained"
-              onClick={takeSnapshot}
-              disabled={snapshotLoading}
-              startIcon={<CameraIcon size={14} />}
-              sx={{
-                backgroundColor: '#1e293b',
-                color: '#38bdf8',
-                fontSize: '11px',
-                fontWeight: 600,
-                textTransform: 'none',
-                backdropFilter: 'blur(8px)',
-                border: '1px solid rgba(56,189,248,0.3)',
-                '&:hover': { backgroundColor: '#334155' }
-              }}
-            >
-              {snapshotLoading ? 'Alınıyor...' : 'Fotoğraf'}
-            </Button>
-          </Tooltip>
+            {/* Snapshot Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={takeSnapshot}
+                  disabled={snapshotLoading}
+                  className="h-8 gap-1.5 text-xs bg-slate-950/80 backdrop-blur-md border-sky-500/30 text-sky-400 hover:bg-slate-900 hover:text-sky-300 shadow-lg"
+                >
+                  <Camera size={14} />
+                  {snapshotLoading ? 'Alınıyor...' : 'Fotoğraf'}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Kameradan anlık 3MP net fotoğraf yakala</TooltipContent>
+            </Tooltip>
 
-          {/* Direct Stream Link */}
-          <Tooltip title="Doğrudan Akışı Yeni Sekmede Aç">
-            <IconButton
-              component="a"
-              href={streamUrl}
-              target="_blank"
-              rel="noreferrer"
-              size="small"
-              sx={{
-                backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                color: '#94a3b8',
-                border: '1px solid rgba(255,255,255,0.1)',
-                '&:hover': { color: '#fff', backgroundColor: '#1e293b' }
-              }}
-            >
-              <ExternalLink size={15} />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      </Box>
+            {/* Direct Open in Tab */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  asChild
+                  className="h-8 w-8 p-0 bg-slate-950/80 backdrop-blur-md border-slate-800 text-slate-300 hover:text-white shadow-lg"
+                >
+                  <a href={streamUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink size={14} />
+                  </a>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Akışı yeni sekmede tam ekran aç</TooltipContent>
+            </Tooltip>
+          </div>
+        </div>
 
-      {/* Main Video Stream Frame (Native go2rtc with WebRTC, MSE & Two-way audio backchannel) */}
-      <Box sx={{ width: '100%', height: '100%', position: 'relative' }}>
-        <iframe
-          key={activeStream}
-          src={streamUrl}
-          title="SENTRYA Camera Feed"
-          style={{
-            width: '100%',
-            height: '100%',
-            border: 'none',
-            display: 'block'
-          }}
-          allow="microphone; camera; autoplay; fullscreen"
-        />
-      </Box>
-    </Box>
+        {/* Video Canvas / Embedded Stream */}
+        <div className="w-full h-full relative bg-black">
+          <iframe
+            key={activeStream}
+            src={streamUrl}
+            title="SENTRYA Camera Feed"
+            className="w-full h-full border-none block"
+            allow="microphone; camera; autoplay; fullscreen"
+          />
+        </div>
+
+        {/* Bottom Status Ticker */}
+        <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity">
+          <div className="bg-slate-950/80 backdrop-blur-md px-2.5 py-1 rounded-md border border-slate-800/80 text-[10px] font-mono text-slate-400">
+            H.264 Main Profile · G.711 PCMA 8kHz · Çift Yönlü Telsiz Aktif
+          </div>
+          <div className="bg-slate-950/80 backdrop-blur-md px-2.5 py-1 rounded-md border border-slate-800/80 text-[10px] font-mono text-emerald-400 flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+            go2rtc WebRTC (~120ms)
+          </div>
+        </div>
+      </Card>
+    </TooltipProvider>
   );
 }

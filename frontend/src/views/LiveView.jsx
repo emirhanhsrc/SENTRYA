@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Grid, Paper, Typography } from '@mui/material';
 import LivePlayer from '../components/LivePlayer';
 import PtzController from '../components/PtzController';
 import VoiceAssistant from '../components/VoiceAssistant';
-import Timeline from '../components/Timeline';
 import { cameraService } from '../services/api';
 
 export default function LiveView() {
@@ -22,24 +20,19 @@ export default function LiveView() {
   }, []);
 
   return (
-    <Box sx={{ p: 2.5, maxWidth: '1700px', margin: '0 auto' }}>
-      <Grid container spacing={2.5}>
-        {/* Left Column: Live Player & Timeline */}
-        <Grid item xs={12} lg={8}>
+    <main className="max-w-[1720px] mx-auto p-4 md:p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Live Player (8 cols) */}
+        <section className="lg:col-span-8 flex flex-col gap-4">
           <LivePlayer camera={camera} streamSrc="okam_main" />
-          <Box sx={{ mt: 2 }}>
-            <Timeline cameraId={camera.id} />
-          </Box>
-        </Grid>
+        </section>
 
-        {/* Right Column: PTZ Motor & Gemini Live Voice Assistant */}
-        <Grid item xs={12} lg={4}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <PtzController cameraId={camera.id} />
-            <VoiceAssistant />
-          </Box>
-        </Grid>
-      </Grid>
-    </Box>
+        {/* Right Column: Controls & AI Assistant (4 cols) */}
+        <section className="lg:col-span-4 flex flex-col gap-5">
+          <PtzController cameraId={camera.id} />
+          <VoiceAssistant />
+        </section>
+      </div>
+    </main>
   );
 }

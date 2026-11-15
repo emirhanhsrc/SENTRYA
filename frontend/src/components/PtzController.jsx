@@ -1,22 +1,36 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Typography, IconButton, Paper, Slider, Tooltip, Button, ButtonGroup, Divider } from '@mui/material';
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Square, Home, Moon, Sun, Eye, Bookmark, Save } from 'lucide-react';
+import { 
+  ChevronUp, 
+  ChevronDown, 
+  ChevronLeft, 
+  ChevronRight, 
+  Square, 
+  Home, 
+  Sun, 
+  Moon, 
+  Bookmark, 
+  Save, 
+  Compass, 
+  Gauge, 
+  Sparkles 
+} from 'lucide-react';
+import { Button } from './ui/button';
+import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
+import { Badge } from './ui/badge';
+import { Slider } from './ui/slider';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { cameraService } from '../services/api';
 
 export default function PtzController({ cameraId = 'okam-3038-default' }) {
-  const [speed, setSpeed] = useState(0.5);
+  const [speed, setSpeed] = useState([0.5]);
   const [activeDir, setActiveDir] = useState(null);
   const [irMode, setIrMode] = useState('AUTO');
-  const [brightness, setBrightness] = useState(50);
-  const [contrast, setContrast] = useState(50);
   const [actionStatus, setActionStatus] = useState('');
 
   useEffect(() => {
     cameraService.getImaging(cameraId)
       .then(data => {
         if (data.ircutfilter) setIrMode(data.ircutfilter);
-        if (data.brightness !== undefined) setBrightness(data.brightness);
-        if (data.contrast !== undefined) setContrast(data.contrast);
       })
       .catch(err => console.warn('Imaging load error:', err));
   }, [cameraId]);
@@ -28,7 +42,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
   const startMove = (pan, tilt, dir) => {
     setActiveDir(dir);
-    cameraService.movePtz(cameraId, pan * speed, tilt * speed)
+    cameraService.movePtz(cameraId, pan * speed[0], tilt * speed[0])
       .catch(err => console.error(err));
   };
 
@@ -40,8 +54,8 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
   const handleHome = () => {
     cameraService.gotoHome(cameraId)
-      .then(() => flashStatus('Kamera merkeze yönlendirildi'))
-      .catch(err => flashStatus('Merkezleme hatası: ' + err.message));
+      .then(() => flashStatus('Kamera merkeze hizalandı'))
+      .catch(err => flashStatus('Hata: ' + err.message));
   };
 
   const handleSetHome = () => {
@@ -65,289 +79,250 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
   const handleSavePreset = (name) => {
     cameraService.savePreset(cameraId, name)
-      .then(res => flashStatus(`${name} kaydedildi (${res.token})`))
+      .then(res => flashStatus(`${name} hafızaya alındı (${res.token})`))
       .catch(err => flashStatus('Kayıt hatası: ' + err.message));
   };
 
   return (
-    <Paper sx={{
-      p: 2.5,
-      backgroundColor: '#0f172a',
-      border: '1px solid #1e293b',
-      borderRadius: '12px',
-      color: '#e2e8f0',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 2
-    }}>
-      {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Box>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, letterSpacing: '0.02em', color: '#f8fafc' }}>
-            PTZ MOTOR & KAMERA KONTROLÜ
-          </Typography>
-          <Typography variant="caption" sx={{ color: '#94a3b8' }}>
-            355° Yatay · 90° Dikey Hassas Motor
-          </Typography>
-        </Box>
-        <Typography variant="caption" sx={{ color: '#10b981', fontFamily: 'monospace', fontWeight: 600 }}>
-          ONVIF 2.42
-        </Typography>
-      </Box>
+    <TooltipProvider>
+      <Card className="border-slate-800 bg-slate-900/95 backdrop-blur-md shadow-xl flex flex-col gap-4 p-4">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+          <div className="flex items-center gap-2">
+            <Compass size={18} className="text-sky-400" />
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-100">
+                PTZ Motor Kontrolü
+              </h4>
+              <p className="text-[10px] text-slate-400">355° Yatay · 90° Dikey Hassas Motor</p>
+            </div>
+          </div>
+          <Badge variant="outline" className="font-mono text-[10px] border-emerald-500/30 text-emerald-400">
+            ONVIF 2.42
+          </Badge>
+        </div>
 
-      {/* D-Pad Matrix & Controls */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, my: 1 }}>
-        <Box sx={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, 46px)',
-          gridTemplateRows: 'repeat(3, 46px)',
-          gap: '8px',
-          justifyContent: 'center'
-        }}>
-          <Box />
-          <Tooltip title="Yukarı (Tilt Up)">
-            <IconButton
-              onMouseDown={() => startMove(0, 1, 'UP')}
-              onMouseUp={stopMove}
-              onMouseLeave={stopMove}
-              onTouchStart={() => startMove(0, 1, 'UP')}
-              onTouchEnd={stopMove}
-              sx={{
-                backgroundColor: activeDir === 'UP' ? '#0284c7' : '#1e293b',
-                color: '#fff',
-                '&:hover': { backgroundColor: '#0284c7' }
-              }}
+        {/* D-Pad Matrix & Quick Center Buttons */}
+        <div className="flex items-center justify-center gap-6 py-1">
+          {/* 3x3 D-Pad */}
+          <div className="grid grid-cols-3 grid-rows-3 gap-2 p-2 bg-slate-950/60 rounded-xl border border-slate-800">
+            <div />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="dpad"
+                  variant="dpad"
+                  onMouseDown={() => startMove(0, 1, 'UP')}
+                  onMouseUp={stopMove}
+                  onMouseLeave={stopMove}
+                  onTouchStart={() => startMove(0, 1, 'UP')}
+                  onTouchEnd={stopMove}
+                  className={activeDir === 'UP' ? 'bg-sky-600 text-white' : ''}
+                >
+                  <ChevronUp size={24} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Yukarı Çevir (Tilt Up)</TooltipContent>
+            </Tooltip>
+            <div />
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="dpad"
+                  variant="dpad"
+                  onMouseDown={() => startMove(-1, 0, 'LEFT')}
+                  onMouseUp={stopMove}
+                  onMouseLeave={stopMove}
+                  onTouchStart={() => startMove(-1, 0, 'LEFT')}
+                  onTouchEnd={stopMove}
+                  className={activeDir === 'LEFT' ? 'bg-sky-600 text-white' : ''}
+                >
+                  <ChevronLeft size={24} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Sola Çevir (Pan Left)</TooltipContent>
+            </Tooltip>
+
+            {/* Emergency STOP button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="dpad"
+                  variant="destructive"
+                  onClick={stopMove}
+                  className="bg-red-600 hover:bg-red-700 shadow-md"
+                >
+                  <Square size={16} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Motoru Hemen Durdur</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="dpad"
+                  variant="dpad"
+                  onMouseDown={() => startMove(1, 0, 'RIGHT')}
+                  onMouseUp={stopMove}
+                  onMouseLeave={stopMove}
+                  onTouchStart={() => startMove(1, 0, 'RIGHT')}
+                  onTouchEnd={stopMove}
+                  className={activeDir === 'RIGHT' ? 'bg-sky-600 text-white' : ''}
+                >
+                  <ChevronRight size={24} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Sağa Çevir (Pan Right)</TooltipContent>
+            </Tooltip>
+
+            <div />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="dpad"
+                  variant="dpad"
+                  onMouseDown={() => startMove(0, -1, 'DOWN')}
+                  onMouseUp={stopMove}
+                  onMouseLeave={stopMove}
+                  onTouchStart={() => startMove(0, -1, 'DOWN')}
+                  onTouchEnd={stopMove}
+                  className={activeDir === 'DOWN' ? 'bg-sky-600 text-white' : ''}
+                >
+                  <ChevronDown size={24} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Aşağı Çevir (Tilt Down)</TooltipContent>
+            </Tooltip>
+            <div />
+          </div>
+
+          {/* Quick Actions */}
+          <div className="flex flex-col gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleHome}
+              className="gap-2 text-xs border-slate-700 bg-slate-800/80 hover:bg-slate-700 hover:text-white"
             >
-              <ChevronUp size={24} />
-            </IconButton>
-          </Tooltip>
-          <Box />
-
-          <Tooltip title="Sola (Pan Left)">
-            <IconButton
-              onMouseDown={() => startMove(-1, 0, 'LEFT')}
-              onMouseUp={stopMove}
-              onMouseLeave={stopMove}
-              onTouchStart={() => startMove(-1, 0, 'LEFT')}
-              onTouchEnd={stopMove}
-              sx={{
-                backgroundColor: activeDir === 'LEFT' ? '#0284c7' : '#1e293b',
-                color: '#fff',
-                '&:hover': { backgroundColor: '#0284c7' }
-              }}
+              <Home size={14} className="text-sky-400" />
+              Merkeze Dön
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={handleSetHome}
+              className="gap-2 text-[11px] text-slate-400 hover:text-slate-200"
             >
-              <ChevronLeft size={24} />
-            </IconButton>
-          </Tooltip>
+              <Save size={13} />
+              Merkez Olarak Kaydet
+            </Button>
+          </div>
+        </div>
 
-          <Tooltip title="Hemen Durdur (Stop)">
-            <IconButton
-              onClick={stopMove}
-              sx={{
-                backgroundColor: '#dc2626',
-                color: '#fff',
-                '&:hover': { backgroundColor: '#b91c1c' }
-              }}
+        {/* Speed Slider */}
+        <div className="space-y-1.5 px-1 bg-slate-950/40 p-2.5 rounded-lg border border-slate-800/60">
+          <div className="flex items-center justify-between text-xs">
+            <span className="flex items-center gap-1.5 text-slate-400 font-medium">
+              <Gauge size={13} className="text-sky-400" />
+              Dönüş Hızı
+            </span>
+            <span className="font-mono text-sky-400 font-bold">
+              %{Math.round(speed[0] * 100)}
+            </span>
+          </div>
+          <Slider
+            value={speed}
+            min={0.1}
+            max={1.0}
+            step={0.1}
+            onValueChange={setSpeed}
+          />
+        </div>
+
+        {/* Night Vision / IR Cut Filter Switcher */}
+        <div className="space-y-1.5">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+            Gece Görüşü / IR Cut Modu
+          </span>
+          <div className="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
+            <Button
+              size="sm"
+              variant={irMode === 'AUTO' ? 'cyber' : 'ghost'}
+              onClick={() => handleSetIr('AUTO')}
+              className="h-7 text-xs"
             >
-              <Square size={16} />
-            </IconButton>
-          </Tooltip>
-
-          <Tooltip title="Sağa (Pan Right)">
-            <IconButton
-              onMouseDown={() => startMove(1, 0, 'RIGHT')}
-              onMouseUp={stopMove}
-              onMouseLeave={stopMove}
-              onTouchStart={() => startMove(1, 0, 'RIGHT')}
-              onTouchEnd={stopMove}
-              sx={{
-                backgroundColor: activeDir === 'RIGHT' ? '#0284c7' : '#1e293b',
-                color: '#fff',
-                '&:hover': { backgroundColor: '#0284c7' }
-              }}
+              Otomatik
+            </Button>
+            <Button
+              size="sm"
+              variant={irMode === 'ON' ? 'cyber' : 'ghost'}
+              onClick={() => handleSetIr('ON')}
+              className="h-7 text-xs gap-1"
             >
-              <ChevronRight size={24} />
-            </IconButton>
-          </Tooltip>
-
-          <Box />
-          <Tooltip title="Aşağı (Tilt Down)">
-            <IconButton
-              onMouseDown={() => startMove(0, -1, 'DOWN')}
-              onMouseUp={stopMove}
-              onMouseLeave={stopMove}
-              onTouchStart={() => startMove(0, -1, 'DOWN')}
-              onTouchEnd={stopMove}
-              sx={{
-                backgroundColor: activeDir === 'DOWN' ? '#0284c7' : '#1e293b',
-                color: '#fff',
-                '&:hover': { backgroundColor: '#0284c7' }
-              }}
+              <Sun size={12} />
+              Gündüz
+            </Button>
+            <Button
+              size="sm"
+              variant={irMode === 'OFF' ? 'cyber' : 'ghost'}
+              onClick={() => handleSetIr('OFF')}
+              className="h-7 text-xs gap-1"
             >
-              <ChevronDown size={24} />
-            </IconButton>
-          </Tooltip>
-          <Box />
-        </Box>
+              <Moon size={12} />
+              Gece IR
+            </Button>
+          </div>
+        </div>
 
-        {/* Home & Quick Position Buttons */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Button
-            variant="contained"
-            size="small"
-            onClick={handleHome}
-            startIcon={<Home size={15} />}
-            sx={{
-              backgroundColor: '#1e293b',
-              color: '#38bdf8',
-              border: '1px solid rgba(56,189,248,0.3)',
-              textTransform: 'none',
-              fontWeight: 600,
-              fontSize: '12px',
-              '&:hover': { backgroundColor: '#334155' }
-            }}
-          >
-            Merkeze Dön
-          </Button>
-
-          <Button
-            variant="outlined"
-            size="small"
-            onClick={handleSetHome}
-            startIcon={<Save size={14} />}
-            sx={{
-              borderColor: '#334155',
-              color: '#94a3b8',
-              textTransform: 'none',
-              fontSize: '11px',
-              '&:hover': { borderColor: '#475569', color: '#cbd5e1' }
-            }}
-          >
-            Merkez Olarak Kaydet
-          </Button>
-        </Box>
-      </Box>
-
-      {/* Speed Slider */}
-      <Box sx={{ px: 1 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-          <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '11px' }}>
-            Dönüş Hızı
-          </Typography>
-          <Typography variant="caption" sx={{ color: '#38bdf8', fontFamily: 'monospace', fontWeight: 600 }}>
-            %{Math.round(speed * 100)}
-          </Typography>
-        </Box>
-        <Slider
-          size="small"
-          value={speed}
-          min={0.1}
-          max={1.0}
-          step={0.1}
-          onChange={(_, val) => setSpeed(val)}
-          sx={{
-            color: '#0284c7',
-            '& .MuiSlider-thumb': { width: 14, height: 14 }
-          }}
-        />
-      </Box>
-
-      <Divider sx={{ borderColor: '#1e293b' }} />
-
-      {/* Night Vision / IR Controls */}
-      <Box>
-        <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600, display: 'block', mb: 1 }}>
-          GECE GÖRÜŞÜ & IR CUT FİLTRESİ
-        </Typography>
-        <ButtonGroup fullWidth size="small" variant="outlined">
-          <Button
-            onClick={() => handleSetIr('AUTO')}
-            variant={irMode === 'AUTO' ? 'contained' : 'outlined'}
-            sx={{
-              fontSize: '11px',
-              textTransform: 'none',
-              backgroundColor: irMode === 'AUTO' ? '#0284c7' : 'transparent'
-            }}
-          >
-            Otomatik (Akıllı)
-          </Button>
-          <Button
-            onClick={() => handleSetIr('ON')}
-            variant={irMode === 'ON' ? 'contained' : 'outlined'}
-            startIcon={<Sun size={13} />}
-            sx={{
-              fontSize: '11px',
-              textTransform: 'none',
-              backgroundColor: irMode === 'ON' ? '#0284c7' : 'transparent'
-            }}
-          >
-            Gündüz (Renkli)
-          </Button>
-          <Button
-            onClick={() => handleSetIr('OFF')}
-            variant={irMode === 'OFF' ? 'contained' : 'outlined'}
-            startIcon={<Moon size={13} />}
-            sx={{
-              fontSize: '11px',
-              textTransform: 'none',
-              backgroundColor: irMode === 'OFF' ? '#0284c7' : 'transparent'
-            }}
-          >
-            Gece (IR S/B)
-          </Button>
-        </ButtonGroup>
-      </Box>
-
-      {/* Preset Positions */}
-      <Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-          <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600 }}>
-            HAFIZADAKİ NOKTALAR (PRESETS)
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => handlePreset('PRESET_0')}
-            sx={{ flex: 1, borderColor: '#334155', color: '#cbd5e1', fontSize: '11px', textTransform: 'none' }}
-          >
-            Nokta 1 (Kapı)
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => handlePreset('PRESET_1')}
-            sx={{ flex: 1, borderColor: '#334155', color: '#cbd5e1', fontSize: '11px', textTransform: 'none' }}
-          >
-            Nokta 2 (Pencere)
-          </Button>
-          <Tooltip title="Mevcut açıyı Nokta 1 olarak kaydet">
-            <IconButton
-              size="small"
-              onClick={() => handleSavePreset('Nokta_1')}
-              sx={{ backgroundColor: '#1e293b', color: '#38bdf8' }}
+        {/* Presets */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Kayıtlı Konumlar (Presets)
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handlePreset('PRESET_0')}
+              className="flex-1 h-7 text-xs border-slate-800 bg-slate-950 text-slate-200 hover:bg-slate-800"
             >
-              <Bookmark size={15} />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      </Box>
+              Nokta 1 (Kapı)
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handlePreset('PRESET_1')}
+              className="flex-1 h-7 text-xs border-slate-800 bg-slate-950 text-slate-200 hover:bg-slate-800"
+            >
+              Nokta 2 (Pencere)
+            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleSavePreset('Nokta_1')}
+                  className="h-7 w-7 p-0 border-slate-800 bg-slate-950 text-sky-400 hover:bg-slate-800"
+                >
+                  <Bookmark size={13} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Mevcut açıyı Nokta 1 olarak kaydet</TooltipContent>
+            </Tooltip>
+          </div>
+        </div>
 
-      {/* Action Status Toast */}
-      {actionStatus && (
-        <Box sx={{
-          p: 0.8,
-          backgroundColor: '#0284c7',
-          color: '#fff',
-          borderRadius: '4px',
-          textAlign: 'center',
-          fontSize: '11px',
-          fontWeight: 600
-        }}>
-          {actionStatus}
-        </Box>
-      )}
-    </Paper>
+        {/* Status Toast */}
+        {actionStatus && (
+          <div className="px-3 py-1.5 rounded-md bg-sky-600/90 text-white text-xs font-semibold text-center animate-in fade-in-50">
+            {actionStatus}
+          </div>
+        )}
+      </Card>
+    </TooltipProvider>
   );
 }
