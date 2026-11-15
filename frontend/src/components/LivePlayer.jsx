@@ -1,23 +1,19 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { Box, Typography, IconButton, Chip, Button, Tooltip } from '@mui/material';
-import { Maximize2, Volume2, VolumeX, Radio, Activity, Mic, MicOff, Camera as CameraIcon, RefreshCw, Layers } from 'lucide-react';
+import React, { useState } from 'react';
+import { Box, Typography, IconButton, Button, Tooltip } from '@mui/material';
+import { Radio, Camera as CameraIcon, ExternalLink } from 'lucide-react';
 
 export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
-  const videoRef = useRef(null);
-  const pcRef = useRef(null);
-  const [muted, setMuted] = useState(true);
-  const [micActive, setMicActive] = useState(false);
   const [activeStream, setActiveStream] = useState(streamSrc);
-  const [playerMode, setPlayerMode] = useState('embedded'); // 'embedded' (go2rtc built-in) or 'direct' (WebRTC)
   const [snapshotLoading, setSnapshotLoading] = useState(false);
-  const [statusText, setStatusText] = useState('Bağlanıyor...');
 
-  const streamUrl = `/go2rtc/stream.html?src=${activeStream}`;
+  // Directly points to go2rtc web stream which has built-in WebRTC, MSE, Two-way Audio & Fullscreen
+  const hostname = window.location.hostname || 'localhost';
+  const streamUrl = `http://${hostname}:1984/stream.html?src=${activeStream}`;
 
   const takeSnapshot = async () => {
     setSnapshotLoading(true);
     try {
-      const response = await fetch(`/go2rtc/api/frame.jpeg?src=${activeStream}&t=${Date.now()}`);
+      const response = await fetch(`http://${hostname}:1984/api/frame.jpeg?src=${activeStream}&t=${Date.now()}`);
       if (!response.ok) throw new Error('Fotoğraf alınamadı');
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
@@ -49,13 +45,13 @@ export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
       display: 'flex',
       flexDirection: 'column'
     }}>
-      {/* Top Header Bar */}
+      {/* Top Header Controls Bar */}
       <Box sx={{
         position: 'absolute',
-        top: 12,
-        left: 12,
-        right: 12,
-        zIndex: 10,
+        top: 10,
+        left: 10,
+        right: 10,
+        zIndex: 20,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -65,13 +61,13 @@ export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
         <Box sx={{
           display: 'flex',
           alignItems: 'center',
-          gap: 1.5,
-          backgroundColor: 'rgba(15, 23, 42, 0.85)',
+          gap: 1.2,
+          backgroundColor: 'rgba(15, 23, 42, 0.9)',
           backdropFilter: 'blur(8px)',
           px: 1.5,
-          py: 0.8,
+          py: 0.6,
           borderRadius: '8px',
-          border: '1px solid rgba(255,255,255,0.08)',
+          border: '1px solid rgba(255,255,255,0.1)',
           pointerEvents: 'auto'
         }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
@@ -86,26 +82,26 @@ export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
           </Typography>
           <Typography variant="caption" sx={{ color: '#475569' }}>|</Typography>
           <Typography variant="caption" sx={{ color: '#38bdf8', fontFamily: 'monospace', fontWeight: 500 }}>
-            {activeStream === 'okam_main' ? '3MP (2304x1296) · 15fps' : '360p (640x360) · 15fps'}
+            {activeStream === 'okam_main' ? '3MP (2304x1296)' : '360p (SD)'}
           </Typography>
         </Box>
 
-        {/* Stream Quality & Snapshot Actions */}
+        {/* Quality Switcher & Action Buttons */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pointerEvents: 'auto' }}>
           {/* Quality Switcher */}
           <Box sx={{
             display: 'flex',
-            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            backgroundColor: 'rgba(15, 23, 42, 0.9)',
             backdropFilter: 'blur(8px)',
             borderRadius: '6px',
             p: '2px',
-            border: '1px solid rgba(255,255,255,0.08)'
+            border: '1px solid rgba(255,255,255,0.1)'
           }}>
             <Button
               size="small"
               onClick={() => setActiveStream('okam_main')}
               sx={{
-                px: 1,
+                px: 1.2,
                 py: 0.2,
                 minWidth: 'auto',
                 fontSize: '11px',
@@ -121,7 +117,7 @@ export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
               size="small"
               onClick={() => setActiveStream('okam_sub')}
               sx={{
-                px: 1,
+                px: 1.2,
                 py: 0.2,
                 minWidth: 'auto',
                 fontSize: '11px',
@@ -136,7 +132,7 @@ export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
           </Box>
 
           {/* Snapshot Button */}
-          <Tooltip title="Anlık Fotoğraf Çek (3MP Snapshot)">
+          <Tooltip title="Anlık 3MP Fotoğraf Çek">
             <Button
               size="small"
               variant="contained"
@@ -154,17 +150,37 @@ export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
                 '&:hover': { backgroundColor: '#334155' }
               }}
             >
-              {snapshotLoading ? 'Alınıyor...' : 'Fotoğraf Çek'}
+              {snapshotLoading ? 'Alınıyor...' : 'Fotoğraf'}
             </Button>
+          </Tooltip>
+
+          {/* Direct Stream Link */}
+          <Tooltip title="Doğrudan Akışı Yeni Sekmede Aç">
+            <IconButton
+              component="a"
+              href={streamUrl}
+              target="_blank"
+              rel="noreferrer"
+              size="small"
+              sx={{
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                color: '#94a3b8',
+                border: '1px solid rgba(255,255,255,0.1)',
+                '&:hover': { color: '#fff', backgroundColor: '#1e293b' }
+              }}
+            >
+              <ExternalLink size={15} />
+            </IconButton>
           </Tooltip>
         </Box>
       </Box>
 
-      {/* Main Video Area: go2rtc embedded stream iframe with auto WebRTC & backchannel audio */}
+      {/* Main Video Stream Frame (Native go2rtc with WebRTC, MSE & Two-way audio backchannel) */}
       <Box sx={{ width: '100%', height: '100%', position: 'relative' }}>
         <iframe
+          key={activeStream}
           src={streamUrl}
-          title="go2rtc Live Stream"
+          title="SENTRYA Camera Feed"
           style={{
             width: '100%',
             height: '100%',
@@ -173,44 +189,6 @@ export default function LivePlayer({ camera, streamSrc = 'okam_main' }) {
           }}
           allow="microphone; camera; autoplay; fullscreen"
         />
-      </Box>
-
-      {/* Bottom Info Bar */}
-      <Box sx={{
-        position: 'absolute',
-        bottom: 8,
-        left: 12,
-        right: 12,
-        pointerEvents: 'none',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center'
-      }}>
-        <Box sx={{
-          backgroundColor: 'rgba(15, 23, 42, 0.85)',
-          backdropFilter: 'blur(8px)',
-          px: 1.2,
-          py: 0.4,
-          borderRadius: '4px',
-          border: '1px solid rgba(255,255,255,0.06)'
-        }}>
-          <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '10px', fontFamily: 'monospace' }}>
-            Kodek: H.264 Main · Ses: G.711 PCMA 8kHz · Çift Yönlü İnterkom: Aktif
-          </Typography>
-        </Box>
-
-        <Box sx={{
-          backgroundColor: 'rgba(15, 23, 42, 0.85)',
-          backdropFilter: 'blur(8px)',
-          px: 1.2,
-          py: 0.4,
-          borderRadius: '4px',
-          border: '1px solid rgba(255,255,255,0.06)'
-        }}>
-          <Typography variant="caption" sx={{ color: '#10b981', fontSize: '10px', fontWeight: 600 }}>
-            ● go2rtc WebRTC Ultra-Low-Latency (120ms)
-          </Typography>
-        </Box>
       </Box>
     </Box>
   );
