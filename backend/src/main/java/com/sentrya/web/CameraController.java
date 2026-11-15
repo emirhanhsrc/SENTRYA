@@ -155,4 +155,19 @@ public class CameraController {
         boolean ok = onvifPtzClient.setImagingParameters(cam.getHost(), cam.getOnvifPort(), req.brightness(), req.contrast(), req.saturation());
         return ResponseEntity.ok(Map.of("success", ok));
     }
+
+    public record SirenRequest(Boolean active) {}
+
+    @PostMapping("/{id}/siren")
+    public ResponseEntity<Map<String, Object>> triggerSiren(
+            @PathVariable String id,
+            @RequestBody(required = false) SirenRequest req
+    ) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean active = req == null || req.active() == null || req.active();
+        boolean ok = onvifPtzClient.triggerSiren(cam.getHost(), cam.getOnvifPort(), cam.getRtspPort(), active);
+        return ResponseEntity.ok(Map.of("success", ok, "action", "siren", "active", active));
+    }
 }

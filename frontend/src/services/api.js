@@ -20,6 +20,8 @@ export const cameraService = {
   setBacklight: (id, enabled) => api.post(`/cameras/${id}/imaging/backlight`, { enabled }).then(res => res.data),
   setParameters: (id, brightness, contrast, saturation) =>
     api.post(`/cameras/${id}/imaging/parameters`, { brightness, contrast, saturation }).then(res => res.data),
+  triggerSiren: (id, active = true) =>
+    api.post(`/cameras/${id}/siren`, { active }).then(res => res.data),
 };
 
 export const streamService = {

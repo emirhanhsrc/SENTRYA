@@ -10,13 +10,15 @@ import {
   Moon, 
   Bookmark, 
   Compass, 
-  Gauge,
-  RotateCcw,
-  ZoomIn,
-  ZoomOut,
-  Bell,
-  BellOff,
-  Lightbulb
+  Gauge, 
+  RotateCcw, 
+  ZoomIn, 
+  ZoomOut, 
+  Bell, 
+  BellOff, 
+  Lightbulb,
+  Check,
+  AlertTriangle
 } from 'lucide-react';
 import { cameraService } from '../services/api';
 
@@ -30,9 +32,6 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
   
   const holdTimerRef = useRef(null);
   const isHoldingRef = useRef(false);
-  const audioCtxRef = useRef(null);
-  const sirenOscRef = useRef(null);
-  const sirenModRef = useRef(null);
 
   useEffect(() => {
     cameraService.getImaging(cameraId)
@@ -40,33 +39,30 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
         if (data.ircutfilter) setIrMode(data.ircutfilter);
       })
       .catch(err => console.warn('Imaging load error:', err));
-
-    return () => {
-      stopSirenAudio();
-    };
   }, [cameraId]);
 
   const flashStatus = (msg) => {
     setActionStatus(msg);
-    setTimeout(() => setActionStatus(''), 2500);
+    setTimeout(() => setActionStatus(''), 3000);
   };
 
-  // Step Move: Single click relative rotation
+  // Step Move: Single click relative rotation directly on camera motor
   const handleStep = (pan, tilt, dirName) => {
     setActiveDir(dirName);
-    const stepMultiplier = Math.max(0.15, speed * 0.4);
+    // At speed 0.5 (50%), step is 0.30 (significant perceptible physical turn)
+    const stepMultiplier = Math.max(0.20, speed * 0.6);
     cameraService.relativePtz(cameraId, pan * stepMultiplier, tilt * stepMultiplier)
-      .then(() => flashStatus(`${dirName} adım atıldı`))
-      .catch(err => flashStatus('Hata: ' + err.message))
+      .then(() => flashStatus(`Kamera ${dirName} yönüne döndürüldü`))
+      .catch(err => flashStatus('Motor hatası: ' + err.message))
       .finally(() => {
         setTimeout(() => setActiveDir(null), 300);
       });
   };
 
-  // Zoom Step
+  // Zoom Step: Physical relative zoom on camera lens/sensor
   const handleZoom = (step, label) => {
     cameraService.zoomPtz(cameraId, step)
-      .then(() => flashStatus(`${label} uygulandı`))
+      .then(() => flashStatus(`Kamera ${label} uygulandı`))
       .catch(err => flashStatus('Zoom hatası: ' + err.message));
   };
 
@@ -77,9 +73,9 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
       isHoldingRef.current = true;
       setActiveDir(dirName);
       cameraService.movePtz(cameraId, pan * speed, tilt * speed)
-        .then(() => flashStatus(`${dirName} sürekli dönüyor...`))
+        .then(() => flashStatus(`${dirName} sürekli dönüyor (bırakınca durur)...`))
         .catch(err => console.error(err));
-    }, 350);
+    }, 280);
   };
 
   const handleMouseUp = (pan, tilt, dirName) => {
@@ -87,7 +83,9 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
     if (isHoldingRef.current) {
       isHoldingRef.current = false;
       setActiveDir(null);
-      cameraService.stopPtz(cameraId).catch(err => console.error(err));
+      cameraService.stopPtz(cameraId)
+        .then(() => flashStatus('Motor durduruldu'))
+        .catch(err => console.error(err));
     } else {
       handleStep(pan, tilt, dirName);
     }
@@ -98,26 +96,26 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
     isHoldingRef.current = false;
     setActiveDir(null);
     cameraService.stopPtz(cameraId)
-      .then(() => flashStatus('Motor durduruldu'))
+      .then(() => flashStatus('Motor acil durduruldu'))
       .catch(err => console.error(err));
   };
 
   const handleHome = () => {
     cameraService.gotoHome(cameraId)
-      .then(() => flashStatus('Kamera merkeze hizalandı'))
+      .then(() => flashStatus('Kamera fabrika merkez açısına döndü'))
       .catch(err => flashStatus('Hata: ' + err.message));
   };
 
   const handleSetHome = () => {
     cameraService.setHome(cameraId)
-      .then(() => flashStatus('Mevcut açı merkez yapıldı'))
+      .then(() => flashStatus('Mevcut açı yeni merkez olarak kaydedildi'))
       .catch(err => flashStatus('Hata: ' + err.message));
   };
 
   const handleSetIr = (mode) => {
     setIrMode(mode);
     cameraService.setIrCut(cameraId, mode)
-      .then(() => flashStatus(`Gece Modu: ${mode}`))
+      .then(() => flashStatus(`Gece Görüş Modu: ${mode === 'AUTO' ? 'Otomatik' : mode === 'ON' ? 'Gündüz (Renkli)' : 'Gece (IR S/B)'}`))
       .catch(err => flashStatus('IR ayar hatası: ' + err.message));
   };
 
@@ -125,85 +123,37 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
     const nextState = !backlight;
     setBacklight(nextState);
     cameraService.setBacklight(cameraId, nextState)
-      .then(() => flashStatus(`Işık Dengeleme: ${nextState ? 'AÇIK' : 'KAPALI'}`))
+      .then(() => flashStatus(`Kamera Işık Dengeleme: ${nextState ? 'AÇIK (WDR)' : 'KAPALI'}`))
       .catch(err => flashStatus('Hata: ' + err.message));
   };
 
-  // Web Audio Security Siren Synthesizer
-  const startSirenAudio = () => {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
-      audioCtxRef.current = ctx;
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(800, ctx.currentTime);
-
-      lfo.frequency.setValueAtTime(4, ctx.currentTime); // 4 Hz wail
-      lfoGain.gain.setValueAtTime(250, ctx.currentTime);
-
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc.frequency);
-
-      gain.gain.setValueAtTime(0.3, ctx.currentTime);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start();
-      lfo.start();
-
-      sirenOscRef.current = osc;
-      sirenModRef.current = lfo;
-    } catch (e) {
-      console.warn('AudioContext not allowed yet:', e);
-    }
-  };
-
-  const stopSirenAudio = () => {
-    try {
-      if (sirenOscRef.current) {
-        sirenOscRef.current.stop();
-        sirenOscRef.current.disconnect();
-      }
-      if (sirenModRef.current) {
-        sirenModRef.current.stop();
-        sirenModRef.current.disconnect();
-      }
-      if (audioCtxRef.current) {
-        audioCtxRef.current.close();
-      }
-    } catch (e) {}
-    sirenOscRef.current = null;
-    sirenModRef.current = null;
-    audioCtxRef.current = null;
-  };
-
+  // Hardware Camera Siren Trigger (Sent directly to camera firmware / speaker, NO local browser sound!)
   const toggleSiren = () => {
-    if (!sirenActive) {
-      setSirenActive(true);
-      startSirenAudio();
-      flashStatus('GÜVENLİK SİRENİ ÇALIYOR!');
-    } else {
-      setSirenActive(false);
-      stopSirenAudio();
-      flashStatus('Siren durduruldu');
-    }
+    const nextState = !sirenActive;
+    setSirenActive(nextState);
+    cameraService.triggerSiren(cameraId, nextState)
+      .then(() => {
+        if (nextState) {
+          flashStatus('🚨 KAMERA DONANIM HOPARLÖRÜ SİRENİ TETİKLENDİ!');
+        } else {
+          flashStatus('Kamera sireni kapatıldı');
+        }
+      })
+      .catch(err => {
+        flashStatus('Siren hatası: ' + err.message);
+        setSirenActive(false);
+      });
   };
 
-  const handlePreset = (token) => {
+  const handlePreset = (token, name) => {
     cameraService.gotoPreset(cameraId, token)
-      .then(() => flashStatus(`${token} konumuna gidildi`))
+      .then(() => flashStatus(`${name} konumuna gidildi`))
       .catch(err => flashStatus('Preset hatası: ' + err.message));
   };
 
   const handleSavePreset = (name) => {
     cameraService.savePreset(cameraId, name)
-      .then(res => flashStatus(`${name} hafızaya alındı (${res.token})`))
+      .then(res => flashStatus(`${name} hafızaya kaydedildi (${res.token || 'OK'})`))
       .catch(err => flashStatus('Kayıt hatası: ' + err.message));
   };
 
@@ -215,24 +165,24 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
           <Compass size={18} color="#38bdf8" />
           <div>
             <h4 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#f8fafc' }}>
-              PTZ Motor, Işık & Siren Paneli
+              PTZ Motor & Kamera Donanım Kontrolü
             </h4>
-            <p style={{ fontSize: '10px', color: '#64748b' }}>Hassas Pan/Tilt/Zoom, Spot Işık & Siren Alarmı</p>
+            <p style={{ fontSize: '10px', color: '#64748b' }}>355° Yatay · 90° Dikey Motor, Donanım Siren & Işık</p>
           </div>
         </div>
-        <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 700, color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', padding: '2px 8px', borderRadius: '4px' }}>
-          ONVIF 2.42
+        <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 700, color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', padding: '2px 8px', borderRadius: '4px', backgroundColor: 'rgba(16,185,129,0.1)' }}>
+          ONVIF 2.42 AKTİF
         </span>
       </div>
 
-      {/* D-Pad Matrix & Home/Zoom */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '20px', margin: '20px 0' }}>
+      {/* D-Pad Matrix & Actions */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '24px', margin: '20px 0' }}>
         {/* 3x3 D-Pad */}
         <div className="dpad-container">
           <div />
           {/* UP */}
           <button
-            title="Yukarı (Tilt Up)"
+            title="Yukarı (Tilt Up) - Tıkla: Adım, Basılı Tut: Sürekli Dönüş"
             onMouseDown={() => handleMouseDown(0, 1, 'YUKARI')}
             onMouseUp={() => handleMouseUp(0, 1, 'YUKARI')}
             onTouchStart={() => handleMouseDown(0, 1, 'YUKARI')}
@@ -245,7 +195,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
           {/* LEFT */}
           <button
-            title="Sola (Pan Left)"
+            title="Sola (Pan Left) - Tıkla: Adım, Basılı Tut: Sürekli Dönüş"
             onMouseDown={() => handleMouseDown(-1, 0, 'SOL')}
             onMouseUp={() => handleMouseUp(-1, 0, 'SOL')}
             onTouchStart={() => handleMouseDown(-1, 0, 'SOL')}
@@ -257,7 +207,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
           {/* STOP */}
           <button
-            title="Motoru Durdur"
+            title="Motoru Acil Durdur"
             onClick={stopMove}
             className="dpad-btn dpad-stop"
           >
@@ -266,7 +216,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
 
           {/* RIGHT */}
           <button
-            title="Sağa (Pan Right)"
+            title="Sağa (Pan Right) - Tıkla: Adım, Basılı Tut: Sürekli Dönüş"
             onMouseDown={() => handleMouseDown(1, 0, 'SAĞ')}
             onMouseUp={() => handleMouseUp(1, 0, 'SAĞ')}
             onTouchStart={() => handleMouseDown(1, 0, 'SAĞ')}
@@ -279,7 +229,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
           <div />
           {/* DOWN */}
           <button
-            title="Aşağı (Tilt Down)"
+            title="Aşağı (Tilt Down) - Tıkla: Adım, Basılı Tut: Sürekli Dönüş"
             onMouseDown={() => handleMouseDown(0, -1, 'AŞAĞI')}
             onMouseUp={() => handleMouseUp(0, -1, 'AŞAĞI')}
             onTouchStart={() => handleMouseDown(0, -1, 'AŞAĞI')}
@@ -291,51 +241,98 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
           <div />
         </div>
 
-        {/* Side Actions (Home, Zoom, Reset) */}
+        {/* Side Actions (Zoom & Merkeze Dön) */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {/* Zoom Buttons */}
+          {/* Zoom In / Out */}
           <div style={{ display: 'flex', gap: '6px' }}>
             <button
-              onClick={() => handleZoom(0.2, 'Yakınlaştır (Zoom In)')}
+              onClick={() => handleZoom(0.25, 'Yakınlaştır (+%25)')}
               className="btn btn-secondary"
-              title="Yakınlaştır (+)"
-              style={{ flex: 1, padding: '8px', fontSize: '11px' }}
+              title="Kamera Yakınlaştır (Zoom In)"
+              style={{ flex: 1, padding: '9px 12px', fontSize: '11px', fontWeight: 700 }}
             >
-              <ZoomIn size={14} color="#38bdf8" />
-              <span>Yakınlaş</span>
+              <ZoomIn size={15} color="#38bdf8" />
+              <span>Yakınlaş (+)</span>
             </button>
             <button
-              onClick={() => handleZoom(-0.2, 'Uzaklaştır (Zoom Out)')}
+              onClick={() => handleZoom(-0.25, 'Uzaklaştır (-%25)')}
               className="btn btn-secondary"
-              title="Uzaklaştır (-)"
-              style={{ flex: 1, padding: '8px', fontSize: '11px' }}
+              title="Kamera Uzaklaştır (Zoom Out)"
+              style={{ flex: 1, padding: '9px 12px', fontSize: '11px', fontWeight: 700 }}
             >
-              <ZoomOut size={14} color="#38bdf8" />
-              <span>Uzaklaş</span>
+              <ZoomOut size={15} color="#38bdf8" />
+              <span>Uzaklaş (-)</span>
             </button>
           </div>
 
           <button
             onClick={handleHome}
             className="btn btn-secondary"
-            style={{ width: '150px', justifyContent: 'flex-start' }}
+            title="Kamerayı fabrika merkez açısına döndürür"
+            style={{ width: '180px', justifyContent: 'flex-start', padding: '9px 12px' }}
           >
             <Home size={15} color="#38bdf8" />
-            <span>Merkeze Dön</span>
+            <span style={{ fontSize: '11px', fontWeight: 600 }}>Merkez Açıya Dön</span>
           </button>
 
           <button
             onClick={handleSetHome}
             className="btn btn-secondary"
-            style={{ width: '150px', justifyContent: 'flex-start', fontSize: '11px', color: '#94a3b8' }}
+            title="Mevcut açıyı yeni merkez olarak belirler"
+            style={{ width: '180px', justifyContent: 'flex-start', fontSize: '11px', color: '#94a3b8', padding: '8px 12px' }}
           >
             <RotateCcw size={13} />
-            <span>Açıyı Merkez Yap</span>
+            <span>Mevcut Açıyı Merkez Yap</span>
           </button>
         </div>
       </div>
 
-      {/* Emergency Siren & Spotlight Bar */}
+      {/* Discrete 1-Click Directional Step Bar */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(4, 1fr)',
+        gap: '6px',
+        backgroundColor: '#090e1a',
+        padding: '8px',
+        borderRadius: '10px',
+        border: '1px solid rgba(255,255,255,0.06)',
+        marginBottom: '16px'
+      }}>
+        <button
+          onClick={() => handleStep(-1, 0, 'SOL')}
+          className="btn btn-secondary"
+          style={{ fontSize: '11px', padding: '6px', justifyContent: 'center' }}
+        >
+          <ChevronLeft size={14} color="#38bdf8" />
+          <span>Sola Adım</span>
+        </button>
+        <button
+          onClick={() => handleStep(1, 0, 'SAĞ')}
+          className="btn btn-secondary"
+          style={{ fontSize: '11px', padding: '6px', justifyContent: 'center' }}
+        >
+          <span>Sağa Adım</span>
+          <ChevronRight size={14} color="#38bdf8" />
+        </button>
+        <button
+          onClick={() => handleStep(0, 1, 'YUKARI')}
+          className="btn btn-secondary"
+          style={{ fontSize: '11px', padding: '6px', justifyContent: 'center' }}
+        >
+          <ChevronUp size={14} color="#38bdf8" />
+          <span>Yukarı</span>
+        </button>
+        <button
+          onClick={() => handleStep(0, -1, 'AŞAĞI')}
+          className="btn btn-secondary"
+          style={{ fontSize: '11px', padding: '6px', justifyContent: 'center' }}
+        >
+          <ChevronDown size={14} color="#38bdf8" />
+          <span>Aşağı</span>
+        </button>
+      </div>
+
+      {/* Camera Hardware Siren & Spotlight Bar */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: '1.2fr 1fr',
@@ -346,43 +343,47 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
         border: '1px solid rgba(255,255,255,0.08)',
         marginBottom: '16px'
       }}>
-        {/* Siren Button */}
+        {/* Hardware Siren Button (Emits sound strictly on camera speaker) */}
         <button
           onClick={toggleSiren}
           className="btn"
+          title="Kamera üzerindeki dahili donanım hoparlöründen yüksek sesli alarm sireni çalar"
           style={{
             backgroundColor: sirenActive ? '#ef4444' : '#1e293b',
             color: sirenActive ? '#ffffff' : '#f87171',
-            border: sirenActive ? '2px solid #ffffff' : '1px solid rgba(239,68,68,0.3)',
+            border: sirenActive ? '2px solid #ffffff' : '1px solid rgba(239,68,68,0.4)',
             animation: sirenActive ? 'pulse-live 0.6s infinite' : 'none',
             fontSize: '12px',
             fontWeight: 800,
-            justifyContent: 'center'
+            justifyContent: 'center',
+            padding: '10px 14px'
           }}
         >
-          {sirenActive ? <BellOff size={16} /> : <Bell size={16} />}
-          <span>{sirenActive ? 'SİRENİ SUSTUR' : 'SİREN BAS (ALARM)'}</span>
+          {sirenActive ? <BellOff size={17} /> : <Bell size={17} />}
+          <span>{sirenActive ? 'SİRENİ SUSTUR' : 'KAMERA SİRENİ BAS'}</span>
         </button>
 
         {/* Spotlight / Backlight Compensation */}
         <button
           onClick={handleToggleBacklight}
           className="btn"
+          title="Kamera ışık sensörü / arka aydınlatma telafisi"
           style={{
             backgroundColor: backlight ? '#eab308' : '#1e293b',
             color: backlight ? '#000000' : '#fef08a',
             border: '1px solid rgba(234,179,8,0.3)',
             fontSize: '11px',
             fontWeight: 700,
-            justifyContent: 'center'
+            justifyContent: 'center',
+            padding: '10px 14px'
           }}
         >
-          <Lightbulb size={15} />
-          <span>{backlight ? 'Işık Açık' : 'Işık / WDR Aç'}</span>
+          <Lightbulb size={16} />
+          <span>{backlight ? 'Işık / WDR Açık' : 'Spot Işık / WDR Aç'}</span>
         </button>
       </div>
 
-      {/* Speed Slider */}
+      {/* Speed & Step Size Slider */}
       <div style={{
         backgroundColor: '#090e1a',
         padding: '12px 16px',
@@ -417,7 +418,7 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
         />
       </div>
 
-      {/* Night Vision / IR Controls */}
+      {/* Night Vision / IR Cut Controls */}
       <div style={{ marginBottom: '16px' }}>
         <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '8px' }}>
           Gece Görüşü / IR Cut Modu
@@ -437,11 +438,12 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
             style={{
               backgroundColor: irMode === 'AUTO' ? '#0284c7' : 'transparent',
               color: irMode === 'AUTO' ? '#fff' : '#94a3b8',
-              padding: '6px 0',
-              fontSize: '11px'
+              padding: '7px 0',
+              fontSize: '11px',
+              fontWeight: irMode === 'AUTO' ? 700 : 500
             }}
           >
-            Otomatik
+            Otomatik Sensör
           </button>
           <button
             onClick={() => handleSetIr('ON')}
@@ -449,12 +451,13 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
             style={{
               backgroundColor: irMode === 'ON' ? '#0284c7' : 'transparent',
               color: irMode === 'ON' ? '#fff' : '#94a3b8',
-              padding: '6px 0',
-              fontSize: '11px'
+              padding: '7px 0',
+              fontSize: '11px',
+              fontWeight: irMode === 'ON' ? 700 : 500
             }}
           >
-            <Sun size={12} />
-            Gündüz
+            <Sun size={13} />
+            Gündüz (Renkli)
           </button>
           <button
             onClick={() => handleSetIr('OFF')}
@@ -462,43 +465,54 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
             style={{
               backgroundColor: irMode === 'OFF' ? '#0284c7' : 'transparent',
               color: irMode === 'OFF' ? '#fff' : '#94a3b8',
-              padding: '6px 0',
-              fontSize: '11px'
+              padding: '7px 0',
+              fontSize: '11px',
+              fontWeight: irMode === 'OFF' ? 700 : 500
             }}
           >
-            <Moon size={12} />
-            Gece IR
+            <Moon size={13} />
+            Gece (IR S/B)
           </button>
         </div>
       </div>
 
-      {/* Presets */}
+      {/* Preset Positions */}
       <div>
         <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '8px' }}>
           Hafızadaki Noktalar (Presets)
         </span>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto auto', gap: '8px' }}>
           <button
-            onClick={() => handlePreset('PRESET_0')}
+            onClick={() => handlePreset('PRESET_0', 'Nokta 1 (Ana Kapı)')}
             className="btn btn-secondary"
-            style={{ flex: 1, fontSize: '11px', padding: '8px' }}
+            style={{ fontSize: '11px', padding: '8px', justifyContent: 'center' }}
           >
-            Nokta 1 (Kapı)
+            Nokta 1 (Giriş)
           </button>
           <button
-            onClick={() => handlePreset('PRESET_1')}
+            onClick={() => handlePreset('PRESET_1', 'Nokta 2 (Pencere/Bahçe)')}
             className="btn btn-secondary"
-            style={{ flex: 1, fontSize: '11px', padding: '8px' }}
+            style={{ fontSize: '11px', padding: '8px', justifyContent: 'center' }}
           >
             Nokta 2 (Pencere)
           </button>
           <button
             onClick={() => handleSavePreset('Nokta_1')}
             className="btn btn-secondary"
-            title="Mevcut açıyı Nokta 1 olarak kaydet"
-            style={{ width: '38px', height: '38px', padding: 0 }}
+            title="Mevcut kamera açısını Nokta 1 olarak kaydet"
+            style={{ padding: '8px 10px', fontSize: '10px' }}
           >
-            <Bookmark size={15} color="#38bdf8" />
+            <Bookmark size={14} color="#38bdf8" />
+            <span>N1 Kaydet</span>
+          </button>
+          <button
+            onClick={() => handleSavePreset('Nokta_2')}
+            className="btn btn-secondary"
+            title="Mevcut kamera açısını Nokta 2 olarak kaydet"
+            style={{ padding: '8px 10px', fontSize: '10px' }}
+          >
+            <Bookmark size={14} color="#38bdf8" />
+            <span>N2 Kaydet</span>
           </button>
         </div>
       </div>
@@ -507,16 +521,21 @@ export default function PtzController({ cameraId = 'okam-3038-default' }) {
       {actionStatus && (
         <div style={{
           marginTop: '14px',
-          padding: '8px 12px',
+          padding: '10px 14px',
           backgroundColor: '#0284c7',
           color: '#ffffff',
           borderRadius: '8px',
           fontSize: '11px',
           fontWeight: 700,
           textAlign: 'center',
-          boxShadow: '0 4px 12px rgba(2,132,199,0.4)'
+          boxShadow: '0 4px 14px rgba(2,132,199,0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '8px'
         }}>
-          {actionStatus}
+          <Check size={14} />
+          <span>{actionStatus}</span>
         </div>
       )}
     </div>
