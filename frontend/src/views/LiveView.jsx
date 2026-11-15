@@ -25,7 +25,7 @@ export default function LiveView() {
     <Box sx={{ p: 2.5, maxWidth: '1700px', margin: '0 auto' }}>
       <Grid container spacing={2.5}>
         {/* Left Column: Live Player & Timeline */}
-        <Grid item xs={12} lg={7.5}>
+        <Grid item xs={12} lg={8}>
           <LivePlayer camera={camera} streamSrc="okam_main" />
           <Box sx={{ mt: 2 }}>
             <Timeline cameraId={camera.id} />
@@ -33,7 +33,7 @@ export default function LiveView() {
         </Grid>
 
         {/* Right Column: PTZ Motor & Gemini Live Voice Assistant */}
-        <Grid item xs={12} lg={4.5}>
+        <Grid item xs={12} lg={4}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <PtzController cameraId={camera.id} />
             <VoiceAssistant />

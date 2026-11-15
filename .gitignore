@@ -2,6 +2,15 @@
 .env
 .env.local
 
+# Executables & Binaries
+*.exe
+*.dll
+*.so
+*.dylib
+*.jpg
+*.jpeg
+*.png
+
 # Node & Frontend
 frontend/node_modules/
 frontend/dist/

@@ -11,6 +11,11 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true
       },
+      '/go2rtc': {
+        target: 'http://localhost:1984',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/go2rtc/, '')
+      },
       '/ws': {
         target: 'ws://localhost:8090',
         ws: true

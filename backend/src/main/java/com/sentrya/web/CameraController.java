@@ -49,4 +49,73 @@ public class CameraController {
         boolean ok = onvifPtzClient.stop(cam.getHost(), cam.getOnvifPort());
         return ResponseEntity.ok(Map.of("success", ok, "action", "stop"));
     }
+
+    @PostMapping("/{id}/ptz/home")
+    public ResponseEntity<Map<String, Object>> gotoHome(@PathVariable String id) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean ok = onvifPtzClient.gotoHome(cam.getHost(), cam.getOnvifPort());
+        return ResponseEntity.ok(Map.of("success", ok, "action", "gotoHome"));
+    }
+
+    @PostMapping("/{id}/ptz/set-home")
+    public ResponseEntity<Map<String, Object>> setHome(@PathVariable String id) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean ok = onvifPtzClient.setHome(cam.getHost(), cam.getOnvifPort());
+        return ResponseEntity.ok(Map.of("success", ok, "action", "setHome"));
+    }
+
+    public record PresetRequest(String name, String token) {}
+
+    @PostMapping("/{id}/ptz/presets/save")
+    public ResponseEntity<Map<String, Object>> savePreset(@PathVariable String id, @RequestBody PresetRequest req) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        String token = onvifPtzClient.setPreset(cam.getHost(), cam.getOnvifPort(), req.name() != null ? req.name() : "Preset_1");
+        return ResponseEntity.ok(Map.of("success", true, "token", token));
+    }
+
+    @PostMapping("/{id}/ptz/presets/goto")
+    public ResponseEntity<Map<String, Object>> gotoPreset(@PathVariable String id, @RequestBody PresetRequest req) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean ok = onvifPtzClient.gotoPreset(cam.getHost(), cam.getOnvifPort(), req.token() != null ? req.token() : "PRESET_0");
+        return ResponseEntity.ok(Map.of("success", ok, "action", "gotoPreset", "token", req.token()));
+    }
+
+    @GetMapping("/{id}/imaging")
+    public ResponseEntity<Map<String, Object>> getImaging(@PathVariable String id) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        Map<String, Object> settings = onvifPtzClient.getImagingSettings(cam.getHost(), cam.getOnvifPort());
+        return ResponseEntity.ok(settings);
+    }
+
+    public record IrCutRequest(String mode) {}
+
+    @PostMapping("/{id}/imaging/ir-cut")
+    public ResponseEntity<Map<String, Object>> setIrCut(@PathVariable String id, @RequestBody IrCutRequest req) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean ok = onvifPtzClient.setIrCutFilter(cam.getHost(), cam.getOnvifPort(), req.mode() != null ? req.mode() : "AUTO");
+        return ResponseEntity.ok(Map.of("success", ok, "mode", req.mode()));
+    }
+
+    public record ImageParamsRequest(int brightness, int contrast, int saturation) {}
+
+    @PostMapping("/{id}/imaging/parameters")
+    public ResponseEntity<Map<String, Object>> setParameters(@PathVariable String id, @RequestBody ImageParamsRequest req) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean ok = onvifPtzClient.setImagingParameters(cam.getHost(), cam.getOnvifPort(), req.brightness(), req.contrast(), req.saturation());
+        return ResponseEntity.ok(Map.of("success", ok));
+    }
 }

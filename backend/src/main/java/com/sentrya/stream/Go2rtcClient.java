@@ -55,4 +55,21 @@ public class Go2rtcClient {
             return "";
         }
     }
+
+    public byte[] getSnapshot(String src) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(go2rtcUrl + "/api/frame.jpeg?src=" + src))
+                    .timeout(Duration.ofSeconds(4))
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> res = httpClient.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            if (res.statusCode() == 200) {
+                return res.body();
+            }
+        } catch (Exception e) {
+            log.error("go2rtc snapshot capture failed: {}", e.getMessage());
+        }
+        return new byte[0];
+    }
 }

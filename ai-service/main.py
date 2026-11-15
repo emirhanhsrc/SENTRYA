@@ -24,8 +24,8 @@ app.add_middleware(
 )
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-BACKEND_URL = os.getenv("BACKEND_URL", "http://backend:8080")
-GO2RTC_URL = os.getenv("GO2RTC_URL", "http://go2rtc:1984")
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8080")
+GO2RTC_URL = os.getenv("GO2RTC_URL", "http://localhost:1984")
 
 # Gemini Function Declarations for Tool Calling
 SENTRYA_TOOLS = [
