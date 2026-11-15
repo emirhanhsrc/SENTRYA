@@ -1,0 +1,26 @@
+# Environments
+.env
+.env.local
+
+# Node & Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Java & Maven
+backend/target/
+*.class
+
+# Python & AI
+__pycache__/
+*.pyc
+*.pyo
+ai-service/__pycache__/
+venv/
+.venv/
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+recordings/

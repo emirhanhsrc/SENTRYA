@@ -1,0 +1,21 @@
+log:
+  level: info
+
+api:
+  listen: ":1984"
+
+rtsp:
+  listen: ":8554"
+
+webrtc:
+  listen: ":8555"
+  candidates:
+    - stun:stun.l.google.com:19302
+
+streams:
+  # OKAM 3038 Physical Camera - Main 3MP Stream with two-way audio backchannel
+  okam_main:
+    - rtsp://admin:admin@192.168.1.113:10554/tcp/av0_0#backchannel=1
+  # OKAM 3038 Sub 360p Stream for multi-view or low-bandwidth preview
+  okam_sub:
+    - rtsp://admin:admin@192.168.1.113:10554/tcp/av0_1

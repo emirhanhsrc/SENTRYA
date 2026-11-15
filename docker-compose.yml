@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: sentrya-go2rtc
+    restart: unless-stopped
+    ports:
+      - "1984:1984" # API & Web UI
+      - "8554:8554" # RTSP
+      - "8555:8555/tcp" # WebRTC TCP
+      - "8555:8555/udp" # WebRTC UDP
+    volumes:
+      - ./config/go2rtc.yaml:/config/go2rtc.yaml
+    environment:
+      - GO2RTC_CONFIG=/config/go2rtc.yaml
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: sentrya-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sentrya_db
+      POSTGRES_USER: sentrya_admin
+      POSTGRES_PASSWORD: sentrya_secure_pwd
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentrya_admin -d sentrya_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sentrya-backend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/sentrya_db"
+      SPRING_DATASOURCE_USERNAME: "sentrya_admin"
+      SPRING_DATASOURCE_PASSWORD: "sentrya_secure_pwd"
+      GO2RTC_URL: "http://go2rtc:1984"
+      AI_SERVICE_URL: "http://ai-service:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      go2rtc:
+        condition: service_started
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: sentrya-ai
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      BACKEND_URL: "http://backend:8080"
+      GO2RTC_URL: "http://go2rtc:1984"
+    depends_on:
+      - backend
+      - go2rtc
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sentrya-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+      - ai-service
+
+volumes:
+  postgres_data:

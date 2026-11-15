@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: sentrya-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/sentrya_db}
+    username: ${SPRING_DATASOURCE_USERNAME:sentrya_admin}
+    password: ${SPRING_DATASOURCE_PASSWORD:sentrya_secure_pwd}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+sentrya:
+  go2rtc:
+    url: ${GO2RTC_URL:http://localhost:1984}
+  ai-service:
+    url: ${AI_SERVICE_URL:http://localhost:8090}
+  default-camera:
+    id: "okam-3038-default"
+    name: "Living Room PTZ"
+    host: "192.168.1.113"
+    rtsp-port: 10554
+    onvif-port: 10080
+    main-stream-path: "/tcp/av0_0"
+    sub-stream-path: "/tcp/av0_1"
+    username: "admin"
+    password: "admin"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
