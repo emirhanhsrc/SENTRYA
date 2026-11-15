@@ -8,6 +8,7 @@ const api = axios.create({
 export const cameraService = {
   getCameras: () => api.get('/cameras').then(res => res.data),
   movePtz: (id, pan, tilt, zoom = 0) => api.post(`/cameras/${id}/ptz/move`, { pan, tilt, zoom }).then(res => res.data),
+  relativePtz: (id, pan, tilt) => api.post(`/cameras/${id}/ptz/relative`, { pan, tilt, zoom: 0 }).then(res => res.data),
   stopPtz: (id) => api.post(`/cameras/${id}/ptz/stop`).then(res => res.data),
   gotoHome: (id) => api.post(`/cameras/${id}/ptz/home`).then(res => res.data),
   setHome: (id) => api.post(`/cameras/${id}/ptz/set-home`).then(res => res.data),

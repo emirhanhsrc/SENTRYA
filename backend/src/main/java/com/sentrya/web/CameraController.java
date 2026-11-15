@@ -41,6 +41,18 @@ public class CameraController {
         return ResponseEntity.ok(Map.of("success", ok, "action", "move", "pan", req.pan(), "tilt", req.tilt()));
     }
 
+    @PostMapping("/{id}/ptz/relative")
+    public ResponseEntity<Map<String, Object>> relativePtz(
+            @PathVariable String id,
+            @RequestBody PtzRequest req
+    ) {
+        Camera cam = cameraRepository.findById(id).orElse(null);
+        if (cam == null) return ResponseEntity.notFound().build();
+
+        boolean ok = onvifPtzClient.relativeMove(cam.getHost(), cam.getOnvifPort(), req.pan(), req.tilt());
+        return ResponseEntity.ok(Map.of("success", ok, "action", "relative", "pan", req.pan(), "tilt", req.tilt()));
+    }
+
     @PostMapping("/{id}/ptz/stop")
     public ResponseEntity<Map<String, Object>> stopPtz(@PathVariable String id) {
         Camera cam = cameraRepository.findById(id).orElse(null);

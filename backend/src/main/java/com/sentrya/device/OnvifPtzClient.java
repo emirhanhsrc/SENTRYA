@@ -47,6 +47,25 @@ public class OnvifPtzClient {
         return sendSoap(url, soapRequest) != null;
     }
 
+    public boolean relativeMove(String host, int port, double pan, double tilt) {
+        String url = String.format("http://%s:%d/onvif/ptz_services", host, port);
+        String soapRequest = String.format("""
+                <?xml version="1.0" encoding="utf-8"?>
+                <s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">
+                  <s:Body>
+                    <tptz:RelativeMove>
+                      <tptz:ProfileToken>PROFILE_000</tptz:ProfileToken>
+                      <tptz:Translation>
+                        <tt:PanTilt x="%.2f" y="%.2f" space="http://www.onvif.org/ver10/tptz/PanTiltSpaces/TranslationGenericSpace"/>
+                      </tptz:Translation>
+                    </tptz:RelativeMove>
+                  </s:Body>
+                </s:Envelope>
+                """, pan, tilt);
+
+        return sendSoap(url, soapRequest) != null;
+    }
+
     public boolean stop(String host, int port) {
         String url = String.format("http://%s:%d/onvif/ptz_services", host, port);
         String soapRequest = """
